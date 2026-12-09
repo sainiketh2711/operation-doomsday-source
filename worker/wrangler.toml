@@ -1,0 +1,11 @@
+name = "operation-doomsday-registration"
+main = "index.js"
+compatibility_date = "2026-12-08"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "operation-doomsday-db"
+database_id = "fce1aa47-d28c-4e73-93b8-ca1b8f9a67e6"
+
+[vars]
+ALLOWED_ORIGIN = "https://operation-doomsday-five.vercel.app,https://operation-doomsday.pages.dev,http://127.0.0.1:5500"

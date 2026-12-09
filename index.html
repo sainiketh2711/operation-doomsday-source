@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#050806">
+  <meta name="description" content="Operation Doomsday — The Multiverse Showdown. Assemble. Outsmart. Unite. Defeat Doom.">
+  <title>OPERATION DOOMSDAY — THE MULTIVERSE SHOWDOWN</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+  <div class="noise"></div>
+  <div class="cursor-glow" id="cursorGlow"></div>
+
+  <!-- CINEMATIC TICKET INTRO -->
+  <div class="preloader ticket-intro" id="preloader" aria-label="Operation Doomsday cinematic ticket intro">
+    <div class="ticket-intro-bg" aria-hidden="true">
+      <video autoplay muted loop playsinline preload="metadata">
+        <source src="assets/video/doom-atmosphere.mp4" type="video/mp4">
+      </video>
+    </div>
+
+    <div class="ticket-intro-vignette" aria-hidden="true"></div>
+    <div class="intro-tear intro-tear-a"></div>
+    <div class="intro-tear intro-tear-b"></div>
+    <div class="intro-scan"></div>
+
+    <div class="booking-shell">
+      <div class="booking-top">
+        <span class="booking-brand"><b>OD</b> MULTIVERSE PICTURES</span>
+        <span class="booking-live"><i></i> REALITY BREACH // LIVE</span>
+      </div>
+
+      <div class="booking-main">
+        <div class="booking-copy">
+          <span class="intro-status" id="introStatus">YOUR REALITY IS NOW BOOKED</span>
+          <p class="booking-kicker">ONE NIGHT. FIVE ROUNDS. INFINITE REALITIES.</p>
+          <h1 id="introTitle">OPERATION<br><em>DOOMSDAY</em></h1>
+          <p class="booking-subtitle" id="introSubtitle">THE MULTIVERSE SHOWDOWN</p>
+
+          <div class="booking-progress">
+            <div class="booking-progress-label">
+              <span>GENERATING YOUR ENTRY PASS</span>
+              <b id="bookingPercent">00%</b>
+            </div>
+            <div class="preload-line"><i></i></div>
+          </div>
+        </div>
+
+        <div class="booking-ticket">
+          <div class="ticket-head">
+            <span>ADMIT ONE</span>
+            <b>OD // 001</b>
+          </div>
+          <div class="ticket-art">
+            <span>THE MULTIVERSE</span>
+            <strong>SHOWDOWN</strong>
+            <small>REALITY CLASS: UNSTABLE</small>
+          </div>
+          <div class="ticket-details">
+            <div><small>MISSION</small><b>DOOMSDAY</b></div>
+            <div><small>ACCESS</small><b>ALL REALITIES</b></div>
+          </div>
+          <div class="ticket-barcode" aria-hidden="true">
+            <i></i><i></i><i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+          <span class="ticket-foot">KEEP THIS REALITY ALIVE</span>
+        </div>
+      </div>
+
+      <div class="booking-bottom">
+        <span>SECURE TRANSMISSION <b>ENCRYPTED</b></span>
+        <span>PREPARE FOR ENTRY <b>↗</b></span>
+      </div>
+    </div>
+
+    <button type="button" class="intro-skip" id="skipIntro">SKIP INTRO ↗</button>
+  </div>
+
+  <!-- NAVIGATION -->
+  <header class="topbar" id="topbar">
+    <a class="brand" href="#home" aria-label="Operation Doomsday home">
+      <span class="brand-mark">OD</span>
+      <span>AI CLUB <b>·</b> SPECIAL EVENT</span>
+    </a>
+    <button class="menu-toggle" id="menuToggle" aria-label="Open menu">
+      <i></i><i></i>
+    </button>
+
+    <nav id="nav">
+      <a href="#intel">THE MISSION</a>
+      <a href="#rounds">ROUNDS</a>
+      <a href="#heroes">THE UNIVERSE</a>
+      <a href="#team-status">CHECK STATUS</a>
+      <a href="#faq">FAQ</a>
+      <a href="#contact">CONTACT</a>
+      <a class="nav-cta" href="#register">SECURE YOUR SPOT <span>↗</span></a>
+    </nav>
+  </header>
+
+  <main>
+
+    <!-- HERO -->
+    <section class="hero" id="home">
+      <canvas id="particleCanvas" aria-hidden="true"></canvas>
+
+      <div class="hero-video">
+        <video autoplay muted loop playsinline poster="assets/video/doom-poster.jpg">
+          <source src="assets/video/doom-atmosphere.mp4" type="video/mp4">
+        </video>
+      </div>
+
+      <div class="hero-shade"></div>
+      <div class="hero-grid"></div>
+      <div class="scanline"></div>
+
+      <div class="orbit orbit-one"></div>
+      <div class="orbit orbit-two"></div>
+      <div class="energy energy-a"></div>
+      <div class="energy energy-b"></div>
+
+      <div class="hero-content">
+        <div class="eyebrow reveal">
+          <span class="live-dot"></span>
+          A MULTIVERSE EVENT EXPERIENCE
+          <span class="eyebrow-line"></span>
+          <span>AI CLUB</span>
+        </div>
+
+        <p class="hero-kicker reveal">THE MULTIVERSE IS ON THE BRINK.</p>
+
+        <h1 class="hero-title reveal">
+          <span>OPERATION</span>
+          <strong>DOOMSDAY</strong>
+        </h1>
+
+        <div class="hero-sub reveal">
+          <span class="sub-rule"></span>
+          THE MULTIVERSE SHOWDOWN
+          <span class="sub-rule"></span>
+        </div>
+
+        <p class="tagline reveal">
+          ASSEMBLE. OUTSMART. UNITE. <em>DEFEAT DOOM.</em>
+        </p>
+
+        <div class="hero-actions reveal">
+          <a class="btn btn-primary" href="#register">ENTER THE SHOWDOWN <span>↗</span></a>
+          <a class="btn btn-ghost" href="#intel"><span class="play-icon">↓</span> EXPLORE THE MISSION</a>
+        </div>
+      </div>
+
+      <div class="hero-bottom">
+        <span>CLASSIFIED TRANSMISSION <b>/// 001</b></span>
+        <span>REALITY STATUS: <b class="status">UNSTABLE</b></span>
+        <span>SCROLL TO DEPLOY ↓</span>
+      </div>
+
+      <div class="corner corner-tl"></div>
+      <div class="corner corner-br"></div>
+    </section>
+
+    <!-- TICKER -->
+    <section class="ticker" aria-label="Event tagline">
+      <div class="ticker-track">
+        <span>THE MULTIVERSE NEEDS YOU</span><b>✳</b>
+        <span>THINK BEYOND REALITY</span><b>✳</b>
+        <span>NO UNIVERSE IS SAFE</span><b>✳</b>
+        <span>THE MULTIVERSE NEEDS YOU</span><b>✳</b>
+        <span>THINK BEYOND REALITY</span><b>✳</b>
+        <span>NO UNIVERSE IS SAFE</span><b>✳</b>
+      </div>
+    </section>
+
+    <!-- EVENT INFORMATION -->
+    <section class="event-meta" aria-label="Event information">
+      <div><span>EVENT DATE</span><b id="eventDateLive">16.12.2026</b></div>
+      <div><span>VENUE</span><b id="eventVenueLive">A206</b></div>
+      <div><span>REGISTRATION</span><b id="registrationStatusLive">OPEN</b></div>
+    </section>
+
+    <!-- MISSION / DOCTOR DOOM -->
+    <section class="section mission media-section" id="intel">
+      <div class="fx-doom-rift" aria-hidden="true"></div>
+
+      <div class="section-video-layer" aria-hidden="true">
+        <video autoplay muted loop playsinline preload="metadata">
+          <source src="assets/video/doom-atmosphere.mp4" type="video/mp4">
+        </video>
+      </div>
+
+      <div class="character-guest guest-wanda" data-character="wanda" aria-hidden="true">
+        <img src="assets/characters/wanda-chaos-magic.gif" alt="">
+      </div>
+
+      <div class="section-index">01 / THE BRIEFING</div>
+
+      <div class="mission-layout">
+        <div class="mission-copy">
+          <p class="eyebrow reveal">YOUR WORLD. YOUR MOVE.</p>
+
+          <h2 class="section-title reveal">
+            THIS IS NOT<br>
+            <span>A TEST.</span><br>
+            IT'S A <em>SHOWDOWN.</em>
+          </h2>
+
+          <p class="body-copy reveal">
+            A threat beyond imagination is closing in. Step into a Marvel-inspired arena where artificial intelligence, creativity, logic and teamwork collide. Every challenge pushes your squad to think faster, create smarter and outplay the unexpected.
+          </p>
+
+          <p class="body-copy muted reveal">
+            Five rounds. One mission. Bring your best instincts — the multiverse won't wait.
+          </p>
+
+          <a href="#rounds" class="text-link reveal">
+            VIEW THE FIVE ROUNDS <span>↗</span>
+          </a>
+        </div>
+
+        <div class="mission-visual reveal">
+          <div class="visual-frame">
+            <div class="frame-top">
+              <span>THREAT ANALYSIS</span>
+              <span>FILE 001-A</span>
+            </div>
+
+            <div class="doom-slot">
+              <img
+                src="assets/heroes/DOOM.jpeg"
+                alt="Doctor Doom"
+                class="doom-character-image"
+              >
+              <div class="slot-ring"></div>
+              <div class="slot-glow"></div>
+            </div>
+
+            <div class="frame-bottom">
+              <span>SUBJECT: DOOM</span>
+              <span class="threat">THREAT LEVEL: CRITICAL</span>
+            </div>
+          </div>
+
+          <div class="visual-caption">
+            THE ONE WHO SEES EVERY POSSIBILITY.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATS -->
+    <section class="stats-band">
+      <div class="stat"><strong>05</strong><span>CHALLENGE ROUNDS</span></div>
+      <div class="stat-divider"></div>
+      <div class="stat"><strong>∞</strong><span>WAYS TO OUTSMART</span></div>
+      <div class="stat-divider"></div>
+      <div class="stat"><strong>01</strong><span>ULTIMATE SHOWDOWN</span></div>
+    </section>
+
+    <!-- ROUNDS -->
+    <section class="section rounds media-section" id="rounds">
+      <div class="fx-hulk-impact" aria-hidden="true"></div>
+
+      <div class="section-video-layer section-video-energy" aria-hidden="true">
+        <video autoplay muted loop playsinline preload="metadata">
+          <source src="assets/video/deadpool-hulk-action.mp4" type="video/mp4">
+        </video>
+      </div>
+
+      <div class="character-guest guest-spider" data-character="spider" aria-hidden="true">
+        <img src="assets/characters/spider-man-swing.gif" alt="">
+      </div>
+
+      <div class="section-index">02 / THE GAUNTLET</div>
+
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow reveal">FIVE STAGES. ONE DESTINY.</p>
+          <h2 class="section-title reveal">THE <em>ROUNDS</em></h2>
+        </div>
+
+        <p class="heading-note reveal">
+          Every round is a new reality.<br>
+          Every move changes the game.
+        </p>
+      </div>
+
+      <div class="round-list">
+        <article class="round-card reveal">
+          <div class="round-no">01</div>
+          <div class="round-icon">⌘</div>
+          <div class="round-info">
+            <span class="round-type">CREATIVITY × AI</span>
+            <h3>SCENE-TO-PROMPT CHALLENGE</h3>
+            <p>Decode the scene. Imagine the prompt. Turn visual clues into creative precision.</p>
+          </div>
+          <div class="round-arrow">↗</div>
+          <div class="round-watermark">01</div>
+        </article>
+
+        <article class="round-card reveal">
+          <div class="round-no">02</div>
+          <div class="round-icon">✦</div>
+          <div class="round-info">
+            <span class="round-type">DEFEAT JARVIS.</span>
+            <h3>MULTIVERSE GONE ROGUE</h3>
+            <p>Make the machine say the magic words. Without saying them.</p>
+          </div>
+          <div class="round-arrow">↗</div>
+          <div class="round-watermark">02</div>
+        </article>
+
+        <article class="round-card reveal">
+          <div class="round-no">03</div>
+          <div class="round-icon">⟁</div>
+          <div class="round-info">
+            <span class="round-type">HEROES UNITE</span>
+            <h3>FANTASTIC FOUR &amp; AVENGERS CHALLENGE</h3>
+            <p>Two legendary teams. One unexpected challenge. Bring your collective brainpower.</p>
+          </div>
+          <div class="round-arrow">↗</div>
+          <div class="round-watermark">03</div>
+        </article>
+
+        <article class="round-card reveal">
+          <div class="round-no">04</div>
+          <div class="round-icon">◈</div>
+          <div class="round-info">
+            <span class="round-type">KNOW YOUR ENEMY</span>
+            <h3>VILLAIN OF THE CAMPUS</h3>
+            <p>Expect the unexpected. Spot the villain, connect the clues and stay in the game.</p>
+          </div>
+          <div class="round-arrow">↗</div>
+          <div class="round-watermark">04</div>
+        </article>
+
+        <article class="round-card final-round reveal">
+          <div class="round-no">05</div>
+          <div class="round-icon">⚡</div>
+          <div class="round-info">
+            <span class="round-type">FINAL CONFRONTATION</span>
+            <h3>DOOM FINALE</h3>
+            <p>The final reality. The ultimate test. This is where legends are made.</p>
+          </div>
+          <div class="round-arrow">↗</div>
+          <div class="round-watermark">05</div>
+        </article>
+      </div>
+    </section>
+
+    <!-- THE MULTIVERSE / CHARACTER GALLERY -->
+    <section class="universe media-section" id="heroes">
+      <div class="fx-loki-runes" aria-hidden="true"></div>
+
+      <div class="section-video-layer section-video-universe" aria-hidden="true">
+        <video autoplay muted loop playsinline preload="metadata">
+          <source src="assets/video/multiverse-energy.mp4" type="video/mp4">
+        </video>
+      </div>
+
+      <div class="universe-bg"></div>
+
+      <div class="character-guest guest-deadpool" data-character="deadpool" aria-hidden="true">
+        <img src="assets/characters/deadpool-car.gif" alt="">
+      </div>
+
+      <div class="section universe-inner">
+        <div class="section-index">03 / ALLIES &amp; ENEMIES</div>
+
+        <p class="eyebrow reveal">CHOOSE YOUR SIDE</p>
+
+        <h2 class="section-title reveal">
+          A UNIVERSE<br>OF <em>HEROES.</em>
+        </h2>
+
+        <p class="body-copy reveal">
+          Every legend has a role. Every universe has a story. Enter the arena.
+        </p>
+
+        <div class="character-grid">
+
+          <!-- DOCTOR DOOM -->
+          <div class="character-card">
+            <div class="character-art">
+              <img src="assets/heroes/DOOM.jpeg" alt="Doctor Doom" onerror="this.style.display='none'">
+              <div class="character-placeholder">
+                <span>THE SUPREME THREAT</span>
+                <b>DOCTOR DOOM</b>
+                <small>DOOM.jpeg</small>
+              </div>
+              <div class="character-glow"></div>
+            </div>
+            <div class="character-name">
+              <span>01 / THE THREAT</span>
+              <b>DOCTOR DOOM</b>
+            </div>
+          </div>
+
+          <!-- AVENGERS -->
+          <div class="character-card">
+            <div class="character-art">
+              <img src="assets/heroes/AVENGERS.jpeg" alt="The Avengers" onerror="this.style.display='none'">
+              <div class="character-placeholder">
+                <span>EARTH'S MIGHTIEST</span>
+                <b>THE AVENGERS</b>
+                <small>AVENGERS.jpeg</small>
+              </div>
+              <div class="character-glow"></div>
+            </div>
+            <div class="character-name">
+              <span>02 / THE ALLIANCE</span>
+              <b>THE AVENGERS</b>
+            </div>
+          </div>
+
+          <!-- FANTASTIC FOUR -->
+          <div class="character-card">
+            <div class="character-art">
+              <img src="assets/heroes/FANTASTIC-FOUR.jpeg" alt="Fantastic Four" onerror="this.style.display='none'">
+              <div class="character-placeholder">
+                <span>THE FIRST FAMILY</span>
+                <b>FANTASTIC FOUR</b>
+                <small>FANTASTIC-FOUR.jpeg</small>
+              </div>
+              <div class="character-glow"></div>
+            </div>
+            <div class="character-name">
+              <span>03 / THE FOUR</span>
+              <b>FANTASTIC FOUR</b>
+            </div>
+          </div>
+
+          <!-- HULK -->
+          <div class="character-card">
+            <div class="character-art">
+              <img src="assets/heroes/HULK.jpeg" alt="Hulk" onerror="this.style.display='none'">
+              <div class="character-placeholder">
+                <span>UNLEASH THE POWER</span>
+                <b>THE HULK</b>
+                <small>HULK.jpeg</small>
+              </div>
+              <div class="character-glow"></div>
+            </div>
+            <div class="character-name">
+              <span>04 / RAW POWER</span>
+              <b>THE HULK</b>
+            </div>
+          </div>
+
+          <!-- LOKI -->
+          <div class="character-card">
+            <div class="character-art">
+              <img src="assets/heroes/LOKI.jpeg" alt="Loki" onerror="this.style.display='none'">
+              <div class="character-placeholder">
+                <span>TRUST NO ONE</span>
+                <b>LOKI</b>
+                <small>LOKI.jpeg</small>
+              </div>
+              <div class="character-glow"></div>
+            </div>
+            <div class="character-name">
+              <span>05 / GOD OF MISCHIEF</span>
+              <b>LOKI</b>
+            </div>
+          </div>
+
+          <!-- PETER -->
+          <div class="character-card">
+            <div class="character-art">
+              <img src="assets/heroes/PETER.jpeg" alt="Peter Parker" onerror="this.style.display='none'">
+              <div class="character-placeholder">
+                <span>YOUR FRIENDLY NEIGHBOURHOOD</span>
+                <b>PETER PARKER</b>
+                <small>PETER.jpeg</small>
+              </div>
+              <div class="character-glow"></div>
+            </div>
+            <div class="character-name">
+              <span>06 / THE WEB-SLINGER</span>
+              <b>PETER PARKER</b>
+            </div>
+          </div>
+
+          <!-- WANDA -->
+          <div class="character-card">
+            <div class="character-art">
+              <img src="assets/heroes/WANDA.jpeg" alt="Wanda Maximoff" onerror="this.style.display='none'">
+              <div class="character-placeholder">
+                <span>REALITY IS HER PLAYGROUND</span>
+                <b>SCARLET WITCH</b>
+                <small>WANDA.jpeg</small>
+              </div>
+              <div class="character-glow"></div>
+            </div>
+            <div class="character-name">
+              <span>07 / CHAOS MAGIC</span>
+              <b>SCARLET WITCH</b>
+            </div>
+          </div>
+
+        </div>
+
+        <p class="asset-note">
+          SEVEN LEGENDS. ONE MULTIVERSE. CHOOSE YOUR SIDE.
+        </p>
+      </div>
+    </section>
+
+    <!-- REGISTRATION -->
+    <section class="registration section fx-section media-section" id="register">
+      <div class="section-video-layer section-video-doom" aria-hidden="true">
+        <video autoplay muted loop playsinline preload="metadata">
+          <source src="assets/video/doom-atmosphere.mp4" type="video/mp4">
+        </video>
+      </div>
+
+      <div class="fx-orb fx-orb-green" aria-hidden="true"></div>
+      <div class="fx-lightning" aria-hidden="true"></div>
+      <div class="section-index">04 / JOIN THE MISSION</div>
+
+      <div class="register-layout">
+        <div class="register-intro">
+          <p class="eyebrow reveal">
+            <span class="live-dot"></span> YOUR CALL TO ACTION
+          </p>
+
+          <h2 class="section-title reveal">
+            DON'T WATCH<br>
+            THE <em>END.</em><br>
+            CHANGE IT.
+          </h2>
+
+          <p class="body-copy reveal">
+            Gather 3–4 members, choose any two who will pay the team fee, then complete the official individual registrations.
+          </p>
+
+          <div class="register-stamp reveal">
+            <span>ACCESS REQUEST</span>
+            <strong id="registrationStampLive">CHECKING</strong>
+            <small>TRANSMISSION // OD-001</small>
+          </div>
+
+          <div class="register-warning" id="registrationNoticeLive">
+            Registration availability is being checked.
+          </div>
+        </div>
+
+        <form class="register-form reveal" id="registrationForm" novalidate>
+          <div class="form-top">
+            <span>TEAM REGISTRATION</span>
+            <span>FORM / 001</span>
+          </div>
+
+          <p class="field-hint full">
+            Create your team entry here first. Each member must also complete the official RUAS registration. Team size: 3–4. Only two members pay ₹25 each (₹50 per team).
+          </p>
+
+          <div class="form-progress"><i id="formProgress"></i></div>
+
+          <div class="field-grid">
+            <label class="field full">
+              <span>TEAM NAME <b>*</b></span>
+              <input name="teamName" required maxlength="60" placeholder="Give your squad a name" autocomplete="organization">
+            </label>
+
+            <label class="field">
+              <span>COLLEGE / INSTITUTION <b>*</b></span>
+              <input name="college" required maxlength="120" placeholder="Your college name">
+            </label>
+
+            <label class="field">
+              <span>TEAM LEADER NAME <b>*</b></span>
+              <input name="leaderName" required maxlength="80" placeholder="Full name" autocomplete="name">
+            </label>
+            <label class="field">
+              <span>EMAIL ADDRESS <b>*</b></span>
+              <input name="email" type="email" required maxlength="120" placeholder="you@example.com" autocomplete="email">
+            </label>
+
+            <label class="field">
+              <span>PHONE NUMBER <b>*</b></span>
+              <input name="phone" type="tel" required maxlength="16" placeholder="10-digit mobile number" autocomplete="tel">
+            </label>
+
+            <div class="field full members-field">
+              <div class="member-heading">
+                <span>TEAM MEMBERS</span>
+                <button type="button" id="addMember" class="add-member">+ ADD MEMBER</button>
+              </div>
+
+              <p class="field-hint">
+                Enter all 3–4 members, including the team leader. Tick exactly two members who will pay ₹25 each.
+              </p>
+
+              <div id="memberList">
+                <div class="member-row">
+                  <span class="member-index">01</span>
+                  <input name="members[]" required maxlength="80" placeholder="Participant 1 full name">
+                  <label class="payer-choice">
+                    <input type="checkbox" name="payers[]">
+                    <span>PAY ₹25</span>
+                  </label>
+                  <button type="button" class="remove-member" aria-label="Remove participant" disabled>×</button>
+                </div>
+
+                <div class="member-row">
+                  <span class="member-index">02</span>
+                  <input name="members[]" required maxlength="80" placeholder="Participant 2 full name">
+                  <label class="payer-choice">
+                    <input type="checkbox" name="payers[]">
+                    <span>PAY ₹25</span>
+                  </label>
+                  <button type="button" class="remove-member" aria-label="Remove participant" disabled>×</button>
+                </div>
+
+                <div class="member-row">
+                  <span class="member-index">03</span>
+                  <input name="members[]" required maxlength="80" placeholder="Participant 3 full name">
+                  <label class="payer-choice">
+                    <input type="checkbox" name="payers[]">
+                    <span>PAY ₹25</span>
+                  </label>
+                  <button type="button" class="remove-member" aria-label="Remove participant" disabled>×</button>
+                </div>
+              </div>
+
+              <p class="field-hint" id="payerCount">0 of 2 paying members selected</p>
+            </div>
+
+            <label class="field full">
+              <span>ANYTHING WE SHOULD KNOW? <small>OPTIONAL</small></span>
+              <textarea name="notes" rows="3" maxlength="500" placeholder="Accessibility needs or a note for the organisers..."></textarea>
+            </label>
+
+            <label class="consent full">
+              <input type="checkbox" name="consent" required>
+              <span>
+                I confirm that the details provided are accurate and agree to be contacted by the event organisers regarding this registration. <b>*</b>
+              </span>
+            </label>
+
+            <div class="form-error full" id="formError" role="alert"></div>
+
+            <button class="btn btn-primary submit-btn full" type="submit" id="submitBtn">
+              SAVE TEAM ENTRY <span>↗</span>
+            </button>
+
+            <p class="form-foot full">
+              This form records your team details only. It does not collect payment or replace the official RUAS registration. Each member must register individually on RUAS.
+            </p>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TEAM STATUS -->
+    <section class="status-section section fx-section media-section" id="team-status">
+      <div class="section-video-layer section-video-energy" aria-hidden="true">
+        <video autoplay muted loop playsinline preload="metadata">
+          <source src="assets/video/deadpool-hulk-action.mp4" type="video/mp4">
+        </video>
+      </div>
+
+      <div class="fx-orb fx-orb-blue" aria-hidden="true"></div>
+      <div class="fx-portal" aria-hidden="true"></div>
+      <div class="section-index">05 / TRANSMISSION CHECK</div>
+
+      <div class="status-layout">
+        <div>
+          <p class="eyebrow reveal">TEAM VERIFICATION TERMINAL</p>
+          <h2 class="section-title reveal">TRACK YOUR<br><em>STATUS.</em></h2>
+          <p class="body-copy reveal">
+            Enter the team reference and the private tracking code shown once after submission. Your team name and the two nominated payer verification states will appear here.
+          </p>
+        </div>
+
+        <form class="status-form reveal" id="statusForm">
+          <label class="field">
+            <span>TEAM REFERENCE</span>
+            <input name="registrationId" required maxlength="11" placeholder="OD-XXXXXXXX" autocomplete="off">
+          </label>
+
+          <label class="field">
+            <span>PRIVATE TRACKING CODE</span>
+            <input name="trackingCode" required minlength="18" maxlength="18" placeholder="18-character code" autocomplete="off" spellcheck="false">
+          </label>
+
+          <button class="btn btn-primary" type="submit" id="statusSubmit">
+            CHECK TEAM STATUS <span>↗</span>
+          </button>
+
+          <p class="status-message" id="statusMessage" role="status" aria-live="polite"></p>
+          <div class="status-result" id="statusResult" aria-live="polite"></div>
+
+          <p class="field-hint">
+            Keep your tracking code private. The team reference alone cannot reveal your registration status.
+          </p>
+        </form>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="faq section fx-section media-section" id="faq">
+      <div class="section-video-layer section-video-universe" aria-hidden="true">
+        <video autoplay muted loop playsinline preload="metadata">
+          <source src="assets/video/multiverse-energy.mp4" type="video/mp4">
+        </video>
+      </div>
+
+      <div class="fx-orb fx-orb-amber" aria-hidden="true"></div>
+      <div class="section-index">06 / KNOW BEFORE YOU GO</div>
+
+      <div class="faq-layout">
+        <div>
+          <p class="eyebrow reveal">TRANSMISSION LOG</p>
+          <h2 class="section-title reveal">QUESTIONS?<br><em>ANSWERED.</em></h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item reveal">
+            <summary>What is Operation Doomsday? <span>+</span></summary>
+            <p>A Marvel-inspired AI Club event combining creativity, artificial intelligence, entertainment, logical reasoning and teamwork across five challenge rounds.</p>
+          </details>
+
+          <details class="faq-item reveal">
+            <summary>How many people can be in a team? <span>+</span></summary>
+            <p>Each team must have 3–4 members. Exactly two members of the team must pay ₹25 each, for a total of ₹50 per team. Any two members can pay.</p>
+          </details>
+
+          <details class="faq-item reveal">
+            <summary>Where can I find the date and venue? <span>+</span></summary>
+            <p id="eventFaqLive">The confirmed event date and venue will appear here when published by the organisers.</p>
+          </details>
+
+          <details class="faq-item reveal">
+            <summary>How do we check our team status? <span>+</span></summary>
+            <p>Use the Track Your Status section with both your team reference and private tracking code. The private code is shown once after submission, so save it safely.</p>
+          </details>
+
+          <details class="faq-item reveal">
+            <summary>How is our team confirmed? <span>+</span></summary>
+            <p>All 3–4 members must complete the official RUAS registration. The organisers will verify that two members have each paid ₹25. Team details submitted here alone do not confirm registration.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- FINAL CTA -->
+    <section class="final-cta fx-section media-section">
+      <div class="section-video-layer section-video-doom" aria-hidden="true">
+        <video autoplay muted loop playsinline preload="metadata">
+          <source src="assets/video/doom-atmosphere.mp4" type="video/mp4">
+        </video>
+      </div>
+
+      <div class="fx-orb fx-orb-final" aria-hidden="true"></div>
+      <div class="final-energy"></div>
+
+      <p class="eyebrow reveal">THE CLOCK IS TICKING</p>
+      <h2 class="reveal">THE DOOMSDAY<br><em>PROTOCOL IS LIVE.</em></h2>
+      <a href="#register" class="btn btn-primary reveal">ASSEMBLE YOUR TEAM <span>↗</span></a>
+      <span class="final-coordinates">MULTIVERSE COORDINATES: CLASSIFIED</span>
+    </section>
+
+  </main>
+
+  <!-- CONTACT -->
+  <section class="contact-section fx-section media-section" id="contact">
+    <div class="section-video-layer section-video-energy" aria-hidden="true">
+      <video autoplay muted loop playsinline preload="metadata">
+        <source src="assets/video/deadpool-hulk-action.mp4" type="video/mp4">
+      </video>
+    </div>
+
+    <div class="fx-orb fx-orb-contact" aria-hidden="true"></div>
+
+    <div class="contact-inner">
+      <div>
+        <p class="eyebrow">NEED ASSISTANCE?</p>
+        <h2>CONTACT<br><em>OPERATIONS.</em></h2>
+        <p>Questions about team entry or event details? Reach the organisers.</p>
+      </div>
+
+      <div class="contact-numbers">
+        <a href="tel:9880384740">
+          <span>ORGANISER CONTACT 01</span>
+          <b>9880384740</b>
+        </a>
+        <a href="tel:7337873678">
+          <span>ORGANISER CONTACT 02</span>
+          <b>73378 73678</b>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <a class="brand" href="#home">
+      <span class="brand-mark">OD</span>
+      <span>AI CLUB <b>·</b> SPECIAL EVENT</span>
+    </a>
+
+    <span>OPERATION DOOMSDAY — THE MULTIVERSE SHOWDOWN</span>
+    <span>ASSEMBLE. OUTSMART. UNITE.</span>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- EXISTING SCRIPTS: KEEP THESE CONNECTIONS -->
+  <script src="config.js"></script>
+  <script src="live-event.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
+
+HTML
