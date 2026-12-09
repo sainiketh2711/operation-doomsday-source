@@ -1,9 +1,9 @@
-/* EDIT THIS FILE AFTER DEPLOYING THE CLOUDFLARE WORKER.
+﻿/* EDIT THIS FILE AFTER DEPLOYING THE CLOUDFLARE WORKER.
    Example: window.EVENT_CONFIG = { apiBaseUrl: 'https://your-worker.your-subdomain.workers.dev' };
    Keep the deployed Worker URL here. The form will not pretend to submit when no API is configured. */
 window.EVENT_CONFIG = {
-  apiBaseUrl: 'https://operation-doomsday-registration.indlasainikethreddy08.workers.dev',
-  eventName: 'OPERATION DOOMSDAY — THE MULTIVERSE SHOWDOWN'
+  apiBaseUrl: window.location.origin,
+  eventName: 'OPERATION DOOMSDAY â€” THE MULTIVERSE SHOWDOWN'
 };
 
 /* EDITABLE CINEMATIC INTRO + CHARACTER MOTION SETTINGS */
@@ -16,7 +16,7 @@ window.DOOMSDAY_INTRO = {
   glitchIntensity: 1, // 0 = off, 1 = strong, 2 = extreme
   background: '#030504',
   accent: '#b7ff68',
-  skipLabel: 'SKIP INTRO  ↗'
+  skipLabel: 'SKIP INTRO  â†—'
 };
 window.DOOMSDAY_MOTION = {
   enabled: true,
@@ -31,3 +31,5 @@ window.DOOMSDAY_MOTION = {
     deadpoolFaq: { right: '2%', bottom: '2%', width: 'clamp(130px,20vw,250px)', height: 'clamp(90px,14vw,160px)' }
   }
 };
+
+
