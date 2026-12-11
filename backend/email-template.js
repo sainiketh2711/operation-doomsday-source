@@ -9,7 +9,7 @@ const LIME = '#b7ff68', BG = '#050806', PANEL = '#0d1510', LINE = '#26392a', TEX
 const HEAD_FONT = "Impact,'Arial Narrow','Helvetica Neue',Arial,sans-serif";
 const BODY_FONT = "-apple-system,'Segoe UI',Helvetica,Arial,sans-serif";
 
-function renderEmail({ heading, lines = [], facts = [], cta = null, base = '', contactName, contactPhone }) {
+function renderEmail({ heading, lines = [], facts = [], cta = null, code = '', footer = 'You received this because you registered a team for Operation Doomsday.', base = '', contactName, contactPhone }) {
   const logo = (file, alt, h) => base
     ? `<img src="${esc(base)}/assets/logos/${file}" alt="${esc(alt)}" height="${h}" style="height:${h}px;width:auto;display:inline-block;border:0;vertical-align:middle">`
     : `<span style="font:800 13px ${BODY_FONT};letter-spacing:.16em;color:${LIME}">${esc(alt)}</span>`;
@@ -23,6 +23,12 @@ function renderEmail({ heading, lines = [], facts = [], cta = null, base = '', c
       ${facts.map(([k, v], i) => `<tr><td style="padding:10px 14px;${i ? `border-top:1px solid ${LINE};` : ''}font:700 11px ${BODY_FONT};letter-spacing:.14em;color:${MUTED};text-transform:uppercase;width:38%">${esc(k)}</td>
         <td style="padding:10px 14px;${i ? `border-top:1px solid ${LINE};` : ''}font:700 15px ${BODY_FONT};color:${TEXT}">${esc(v)}</td></tr>`).join('')}
     </table>` : '';
+
+  const codeBox = code ? `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:10px 0 22px"><tr><td align="center" style="background:${BG};border:1px solid ${LIME};border-radius:12px;padding:20px 10px">
+      <div style="font:800 11px ${BODY_FONT};letter-spacing:.22em;color:${MUTED};margin-bottom:8px">YOUR CODE</div>
+      <div style="font:800 40px/1 'SFMono-Regular',Menlo,Consolas,monospace;letter-spacing:.32em;color:${LIME};padding-left:.32em">${code}</div>
+    </td></tr></table>` : '';
 
   const button = cta && cta.url ? `
     <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 6px"><tr><td style="background:${LIME};border-radius:9px">
@@ -42,7 +48,7 @@ function renderEmail({ heading, lines = [], facts = [], cta = null, base = '', c
     <tr><td style="padding:30px 30px 8px">
       <div style="font:800 11px ${BODY_FONT};letter-spacing:.22em;color:${LIME}">OPERATION DOOMSDAY &middot; THE MULTIVERSE SHOWDOWN</div>
       <h1 style="margin:10px 0 18px;font:400 38px/1.02 ${HEAD_FONT};letter-spacing:.02em;color:${TEXT};text-transform:uppercase">${esc(heading)}</h1>
-      ${paragraphs}${factRows}${button}
+      ${paragraphs}${codeBox}${factRows}${button}
     </td></tr>
     <tr><td style="padding:18px 30px 28px">
       <div style="border-top:1px solid ${LINE};padding-top:16px;font:400 12.5px/1.6 ${BODY_FONT};color:${MUTED}">
@@ -51,7 +57,7 @@ function renderEmail({ heading, lines = [], facts = [], cta = null, base = '', c
       </div>
     </td></tr>
   </table>
-  <div style="max-width:600px;margin:14px auto 0;font:400 11px ${BODY_FONT};color:#5d6b5f;text-align:center">You received this because you registered a team for Operation Doomsday.</div>
+  <div style="max-width:600px;margin:14px auto 0;font:400 11px ${BODY_FONT};color:#5d6b5f;text-align:center">${esc(footer)}</div>
 </td></tr></table></body></html>`;
 
   const text = [heading.toUpperCase(), '', ...lines, ...(facts.length ? ['', ...facts.map(([k, v]) => `${k}: ${v}`)] : []),
