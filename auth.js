@@ -1,6 +1,7 @@
 /*
  * Sign-in helper shared by portal.html and admin.html.
- *  - Production: AWS Cognito Hosted UI (Google + email/password) with the OAuth code + PKCE flow.
+ *  - Production: email + password handled in our own page through the Cognito API (sign in, sign up,
+ *    verification code, password reset). Google, when enabled, uses the Cognito OAuth code + PKCE flow.
  *  - Local dev (auth-config.js says mode:'dev'): a fake dev login so the app can be tried without AWS.
  * Tokens live in localStorage; the API is called with the Cognito ID token.
  */
@@ -12,6 +13,40 @@
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } };
   const write = v => v ? localStorage.setItem(KEY, JSON.stringify(v)) : localStorage.removeItem(KEY);
   const redirectUri = () => location.origin + location.pathname;
+
+  // Direct calls to the Cognito API (no redirect, no hosted page): sign in, sign up, verify, reset.
+  const region = cfg.region || ((cfg.domain || '').match(/\.auth\.([a-z0-9-]+)\.amazoncognito/) || [])[1] || 'ap-southeast-2';
+  const FRIENDLY = {
+    NotAuthorizedException: 'Incorrect email or password.',
+    UserNotFoundException: 'Incorrect email or password.',
+    UsernameExistsException: 'An account with this email already exists. Sign in instead.',
+    CodeMismatchException: 'That code is not right. Check the latest email and try again.',
+    ExpiredCodeException: 'That code has expired. Request a new one.',
+    LimitExceededException: 'Too many attempts. Please wait a few minutes and try again.',
+    TooManyRequestsException: 'Too many attempts. Please wait a few minutes and try again.',
+    TooManyFailedAttemptsException: 'Too many attempts. Please wait a few minutes and try again.'
+  };
+  async function idp(target, body) {
+    let r;
+    try {
+      r = await fetch(`https://cognito-idp.${region}.amazonaws.com/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-amz-json-1.1', 'X-Amz-Target': 'AWSCognitoIdentityProviderService.' + target },
+        body: JSON.stringify({ ClientId: cfg.clientId, ...body })
+      });
+    } catch { throw Object.assign(new Error('Could not reach the sign-in service. Check your connection.'), { code: 'Network' }); }
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const code = String(d.__type || '').split('#').pop();
+      const e = new Error(FRIENDLY[code] || d.message || 'Something went wrong. Please try again.');
+      e.code = code; throw e;
+    }
+    return d;
+  }
+  const saveTokens = (res, keepRefresh) => {
+    if (!res || !res.IdToken) throw new Error('Sign-in failed. Please try again.');
+    write({ id: res.IdToken, refresh: res.RefreshToken || keepRefresh, exp: Date.now() + (res.ExpiresIn - 60) * 1000 });
+  };
 
   async function exchange(params) {
     const r = await fetch(`https://${cfg.domain}/oauth2/token`, {
@@ -54,9 +89,9 @@
       if (!s) return null;
       if (Date.now() > s.exp && s.refresh) {
         try {
-          const t = await exchange({ grant_type: 'refresh_token', refresh_token: s.refresh });
-          s = { id: t.id_token, refresh: s.refresh, exp: Date.now() + (t.expires_in - 60) * 1000 };
-          write(s);
+          const t = await idp('InitiateAuth', { AuthFlow: 'REFRESH_TOKEN_AUTH', AuthParameters: { REFRESH_TOKEN: s.refresh } });
+          saveTokens(t.AuthenticationResult, s.refresh);
+          s = read();
         } catch { write(null); return null; }
       }
       return s.id;
@@ -69,6 +104,20 @@
       const c = parseJwt(s.id);
       return { email: c.email, name: c.name || '' };
     },
+
+    // ---- in-page account actions (email + password through Cognito) ----
+    async signIn(email, password) {
+      const t = await idp('InitiateAuth', { AuthFlow: 'USER_PASSWORD_AUTH', AuthParameters: { USERNAME: email.trim().toLowerCase(), PASSWORD: password } });
+      saveTokens(t.AuthenticationResult);
+    },
+    signUp: (name, email, password) => idp('SignUp', {
+      Username: email.trim().toLowerCase(), Password: password,
+      UserAttributes: [{ Name: 'email', Value: email.trim().toLowerCase() }, { Name: 'name', Value: name.trim() }]
+    }),
+    confirm: (email, code) => idp('ConfirmSignUp', { Username: email.trim().toLowerCase(), ConfirmationCode: code.trim() }),
+    resend: email => idp('ResendConfirmationCode', { Username: email.trim().toLowerCase() }),
+    forgot: email => idp('ForgotPassword', { Username: email.trim().toLowerCase() }),
+    resetPassword: (email, code, password) => idp('ConfirmForgotPassword', { Username: email.trim().toLowerCase(), ConfirmationCode: code.trim(), Password: password }),
 
     // provider: 'Google' goes straight to Google; otherwise the Cognito page (email + password / Google).
     async login(provider) {
@@ -88,7 +137,7 @@
     logout() {
       write(null);
       sessionStorage.removeItem('od_join');
-      if (cfg.mode === 'dev') { location.href = 'index.html'; return; }
+      if (cfg.mode === 'dev' || !cfg.google) { location.href = 'index.html'; return; }
       location.href = `https://${cfg.domain}/logout?` + new URLSearchParams({ client_id: cfg.clientId, logout_uri: location.origin + '/' });
     },
 

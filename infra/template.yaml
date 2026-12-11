@@ -199,7 +199,7 @@ Resources:
           - http://localhost:5500/
         - - !Sub 'https://${Distribution.DomainName}/'
           - http://localhost:5500/
-      ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH]
+      ExplicitAuthFlows: [ALLOW_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
       IdTokenValidity: 60
       AccessTokenValidity: 60
       RefreshTokenValidity: 30

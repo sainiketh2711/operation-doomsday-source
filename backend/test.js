@@ -131,6 +131,8 @@ const login = async () => (await ok('POST', '/api/admin/login', { body: { userna
     for (const n of ['m', 'n']) await ok('POST', '/api/team/join', { user: U(n), body: { code: c2, ...profile(n) } });
     const tid = (await ok('GET', '/api/me', { user: U('l') })).team.teamId;
     await ok('POST', '/api/team/payers', { user: U('l'), body: { memberIds: ['s-m', 's-n'] } });
+    assert.ok(outbox.some(m => m.to === 'm@x.com' && /payer/i.test(m.subject)) && outbox.some(m => m.to === 'n@x.com' && /payer/i.test(m.subject)));   // chosen payers are told to pay
+    assert.ok(!outbox.some(m => m.to === 'l@x.com' && /payer/i.test(m.subject)));                                                                     // the non-payer leader is not
     await ok('POST', '/api/admin/remind', { bearer: tok, body: {} });
     assert.ok(outbox.some(m => m.to === 'm@x.com' && /Reminder/.test(m.subject)));
     await ok('POST', '/api/team/pay-claim', { user: U('m'), body: {} });

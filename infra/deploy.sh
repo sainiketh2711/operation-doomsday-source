@@ -56,7 +56,7 @@ TABLE="$(out TableName)"; CLIENT="$(out UserPoolClientId)"; DOMAIN="$(out Cognit
 # 4. website files (+ the generated sign-in config)
 HASGOOGLE=false; [ -n "${GOOGLE_CLIENT_ID:-}" ] && HASGOOGLE=true
 cat > build/auth-config.js <<JS
-window.AUTH_CONFIG = { mode: 'cognito', domain: '$DOMAIN', clientId: '$CLIENT', google: $HASGOOGLE };
+window.AUTH_CONFIG = { mode: 'cognito', domain: '$DOMAIN', clientId: '$CLIENT', region: '$REGION', google: $HASGOOGLE };
 JS
 aws s3 sync . "s3://$BUCKET" --delete --only-show-errors \
   --exclude ".git/*" --exclude ".claude/*" --exclude "backend/*" --exclude "infra/*" --exclude "dev/*" \

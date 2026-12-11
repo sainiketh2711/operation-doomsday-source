@@ -23,20 +23,124 @@
   const PAY = { NONE: ['Not paid', ''], CLAIMED: ['Under review', 'wait'], VERIFIED: ['Verified', 'ok'], REJECTED: ['Rejected', 'bad'] };
 
   // ---------- views ----------
-  function renderSignIn(note) {
+  // ---- sign in / create account / verify / reset, all inside this page ----
+  let authView = 'in';       // in | up | verify | forgot | reset
+  let pending = { email: '', password: '', name: '' };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  function renderSignIn(note, good) {
+    if (odAuth.mode === 'dev') return renderDevSignIn(note);
     const join = pendingJoin();
+    const head = {
+      in: ['Sign in', 'Welcome back. Sign in to open your team room.'],
+      up: ['Create your account', 'One account per person. We send a verification code to your email.'],
+      verify: ['Check your email', `We sent a 6-digit code to <b>${esc(pending.email)}</b>. Enter it below to verify your email.`],
+      forgot: ['Reset your password', 'Enter your email and we will send you a code.'],
+      reset: ['Choose a new password', `Enter the code we sent to <b>${esc(pending.email)}</b> and your new password.`]
+    }[authView];
+    const field = (label, name, type = 'text', extra = '') => `<label>${label}<input name="${name}" type="${type}" required ${extra}></label>`;
+    const forms = {
+      in: `${field('Email', 'email', 'email', `autocomplete="username" value="${esc(pending.email)}"`)}${field('Password', 'password', 'password', 'autocomplete="current-password"')}
+           <button class="btn" type="submit">Sign in</button>
+           <div class="row" style="justify-content:space-between"><a href="#" data-go="forgot">Forgot password?</a><a href="#" data-go="up">Create an account</a></div>`,
+      up: `${field('Full name', 'name', 'text', `autocomplete="name" maxlength="60" value="${esc(pending.name)}"`)}${field('Email', 'email', 'email', `autocomplete="username" value="${esc(pending.email)}"`)}
+           ${field('Password', 'password', 'password', 'autocomplete="new-password" minlength="8"')}
+           <p class="hint" style="margin:0">At least 8 characters, with a number and a lowercase letter.</p>
+           <button class="btn" type="submit">Create account</button>
+           <div class="row"><a href="#" data-go="in">I already have an account</a></div>`,
+      verify: `${field('Verification code', 'code', 'text', 'inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"')}
+           <button class="btn" type="submit">Verify and continue</button>
+           <div class="row" style="justify-content:space-between"><a href="#" data-act="resend">Send a new code</a><a href="#" data-go="in">Back to sign in</a></div>`,
+      forgot: `${field('Email', 'email', 'email', `autocomplete="username" value="${esc(pending.email)}"`)}
+           <button class="btn" type="submit">Send code</button>
+           <div class="row"><a href="#" data-go="in">Back to sign in</a></div>`,
+      reset: `${field('Code from email', 'code', 'text', 'inputmode="numeric" autocomplete="one-time-code" maxlength="8"')}${field('New password', 'password', 'password', 'autocomplete="new-password" minlength="8"')}
+           <button class="btn" type="submit">Save password</button>
+           <div class="row"><a href="#" data-go="in">Back to sign in</a></div>`
+    }[authView];
+    view.innerHTML = `
+      <section class="card glow stack" style="max-width:480px;margin:30px auto">
+        <p class="eyebrow">STEP 1</p>
+        <h1 style="font-size:48px">${head[0]}</h1>
+        <p class="muted" style="margin:0">${head[1]}</p>
+        ${join && authView !== 'verify' ? `<div class="msg ok">You've been invited to join a team. Sign in and you'll land straight in it.</div>` : ''}
+        <div id="authMsg">${note ? `<div class="msg ${good ? 'ok' : 'err'}">${esc(note)}</div>` : ''}</div>
+        ${odAuth.hasGoogle && (authView === 'in' || authView === 'up') ? `<button class="btn google" id="gBtn" type="button">Continue with Google</button>` : ''}
+        <form id="authForm" class="stack" novalidate>${forms}</form>
+        <p class="hint" style="margin:0">We only use your details for this event.</p>
+      </section>`;
+    const msg = (t, ok) => { document.getElementById('authMsg').innerHTML = t ? `<div class="msg ${ok ? 'ok' : 'err'}">${esc(t)}</div>` : ''; };
+    document.getElementById('gBtn')?.addEventListener('click', () => odAuth.login('Google'));
+    view.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault();
+      const f = document.getElementById('authForm');
+      if (f.email && f.email.value) pending.email = f.email.value.trim();
+      authView = a.dataset.go; renderSignIn();
+    }));
+    view.querySelector('[data-act=resend]')?.addEventListener('click', async e => {
+      e.preventDefault();
+      try { await odAuth.resend(pending.email); msg('A new code is on its way.', true); } catch (x) { msg(x.message); }
+    });
+    const form = document.getElementById('authForm');
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!form.checkValidity()) { form.reportValidity(); return; }
+      const d = Object.fromEntries(new FormData(form));
+      const btn = form.querySelector('button[type=submit]'), label = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Please wait…'; msg('');
+      try {
+        if (authView === 'in') {
+          pending.email = d.email.trim(); pending.password = d.password;
+          try { await odAuth.signIn(d.email, d.password); }
+          catch (x) {
+            if (x.code === 'UserNotConfirmedException') { await odAuth.resend(d.email); authView = 'verify'; return renderSignIn('Your email is not verified yet. We sent you a new code.', true); }
+            throw x;
+          }
+          return finishSignIn();
+        }
+        if (authView === 'up') {
+          pending = { email: d.email.trim(), password: d.password, name: d.name.trim() };
+          try { await odAuth.signUp(d.name, d.email, d.password); }
+          catch (x) {
+            if (x.code === 'UsernameExistsException') {
+              try { await odAuth.resend(d.email); }                       // works only if they never verified
+              catch { authView = 'in'; return renderSignIn('An account with this email already exists. Sign in instead.'); }
+            } else throw x;
+          }
+          authView = 'verify'; return renderSignIn();
+        }
+        if (authView === 'verify') {
+          await odAuth.confirm(pending.email, d.code);
+          if (pending.password) { await odAuth.signIn(pending.email, pending.password); return finishSignIn(); }
+          authView = 'in'; return renderSignIn('Email verified. Please sign in.', true);
+        }
+        if (authView === 'forgot') {
+          pending.email = d.email.trim();
+          try { await odAuth.forgot(pending.email); } catch (x) { if (x.code !== 'UserNotFoundException' && x.code !== 'InvalidParameterException') throw x; }
+          authView = 'reset'; return renderSignIn('If that email has an account, a code is on its way.', true);
+        }
+        if (authView === 'reset') {
+          await odAuth.resetPassword(pending.email, d.code, d.password);
+          pending.password = ''; authView = 'in'; return renderSignIn('Password updated. Sign in with your new password.', true);
+        }
+      } catch (x) { msg(x.message); btn.disabled = false; btn.textContent = label; }
+    });
+  }
+
+  async function finishSignIn() {
+    pending = { email: '', password: '', name: '' }; authView = 'in';
+    await refresh(false);
+    setInterval(() => { if (!document.hidden && state && state.team) refresh(true); }, 20000);
+  }
+
+  // local development only
+  function renderDevSignIn(note) {
     view.innerHTML = `
       <section class="card glow stack" style="max-width:520px;margin:30px auto">
-        <p class="eyebrow">STEP 1</p>
-        <h1 style="font-size:54px">Sign in to<br>build your team</h1>
-        ${join ? `<div class="msg ok">You've been invited to join a team. Sign in and you'll land straight in it.</div>` : ''}
+        <p class="eyebrow">STEP 1</p><h1 style="font-size:54px">Sign in to<br>build your team</h1>
         ${note ? `<div class="msg err">${esc(note)}</div>` : ''}
-        <p class="muted" style="margin:0">One account per person. Create a team room, share the team link with your friends, and your leader picks the two people who pay ₹25 each.</p>
-        ${odAuth.mode === 'dev' || odAuth.hasGoogle ? `<button class="btn google" id="gBtn" type="button">Continue with Google</button>` : ''}
-        <button class="btn ${odAuth.mode === 'dev' || odAuth.hasGoogle ? 'ghost' : ''}" id="eBtn" type="button">${odAuth.mode === 'dev' ? 'Continue (dev sign-in)' : 'Continue with email'}</button>
-        <p class="hint" style="margin:0">Email sign-up sends you a verification code. We only use your details for this event.</p>
+        <button class="btn" id="eBtn" type="button">Continue (dev sign-in)</button>
       </section>`;
-    document.getElementById('gBtn')?.addEventListener('click', () => odAuth.login('Google'));
     document.getElementById('eBtn').addEventListener('click', () => odAuth.login());
   }
 

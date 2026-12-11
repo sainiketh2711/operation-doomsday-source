@@ -333,11 +333,11 @@ function createApi(store, opts = {}) {
     const team = await myTeam(user);
     if (!team) fail(404, 'You are not in a team yet.');
     if (team.meta.leaderId !== user.sub) fail(403, 'Only the team leader can choose who pays.');
-    const updated = await applyPayers(team, ctx.body.memberIds);
+    const updated = await applyPayers(ctx, team, ctx.body.memberIds);
     return { status: 200, body: { team: memberView(updated, user.sub) } };
   });
 
-  async function applyPayers(team, ids) {
+  async function applyPayers(ctx, team, ids) {
     if (!Array.isArray(ids) || ids.length !== PAYERS_REQUIRED || new Set(ids).size !== PAYERS_REQUIRED)
       fail(400, `Choose exactly ${PAYERS_REQUIRED} team members to pay.`);
     const byId = new Map(team.members.map(m => [m.memberId, m]));
@@ -352,6 +352,11 @@ function createApi(store, opts = {}) {
       m.isPayer = shouldPay;
       m.payStatus = 'NONE'; m.payRef = ''; m.claimedAt = ''; m.verifiedAt = ''; m.verifiedBy = '';
       await store.putMember(team.meta.teamId, m);
+      if (shouldPay && m.email) await mail(ctx, m.email, `You are a payer for ${team.meta.teamName}`, {
+        heading: 'You are one of the two payers',
+        lines: [`Hi ${m.name}, your team leader chose you as one of the two payers for team "${team.meta.teamName}".`,
+          `Please pay ₹${FEE_INR} on the official RUAS portal, then press "I've paid" in your team room so the organisers can verify it.`],
+        facts: [['Amount', `₹${FEE_INR}`]], cta: 'Open your team room' });
     }
     return team;
   }

@@ -1,0 +1,16 @@
+/* Doomsday look for the Cognito hosted sign-in page (Cognito only allows these class names) */
+.background-customizable { background: radial-gradient(1200px 700px at 50% -10%, #14341f 0%, #050806 62%); }
+.banner-customizable { background: #050806; padding: 22px 0 14px; border-bottom: 3px solid #b7ff68; }
+.logo-customizable { max-width: 200px; max-height: 120px; }
+.textDescription-customizable { color: #0d1510; font-size: 18px; font-weight: 800; padding-bottom: 6px; }
+.label-customizable { color: #3b4a3d; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.inputField-customizable { background: #f4f7f1; color: #0d1510; border: 1px solid #c9d5c6; border-radius: 10px; height: 46px; padding: 0 14px; }
+.inputField-customizable:focus { border: 1px solid #5fa51c; background: #ffffff; outline: none; }
+.submitButton-customizable { background: #b7ff68; color: #06100a; border: 0; border-radius: 10px; height: 48px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.submitButton-customizable:hover { background: #a4f048; color: #06100a; }
+.idpButton-customizable { background: #ffffff; color: #0d1510; border: 1px solid #c9d5c6; border-radius: 10px; }
+.redirect-customizable { color: #3b4a3d; }
+.legalText-customizable { color: #3b4a3d; }
+.errorMessage-customizable { background: #fdecea; color: #a32a1d; border: 1px solid #f3c1bb; border-radius: 10px; }
+.passwordCheck-notValid-customizable { color: #a32a1d; }
+.passwordCheck-valid-customizable { color: #2f7a12; }
