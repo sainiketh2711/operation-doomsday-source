@@ -44,7 +44,7 @@ aws s3 cp build/backend.zip "s3://$ARTIFACTS/$KEY" --only-show-errors
 
 # 3. infrastructure
 ADMIN_HASH="$(ADMIN_PASSWORD="$ADMIN_PASSWORD" node -e "console.log(require('./backend/app').hashPassword(process.env.ADMIN_PASSWORD))")"
-PARAMS=(CodeBucket="$ARTIFACTS" CodeKey="$KEY" AdminUsername="$ADMIN_USERNAME" AdminPasswordHash="$ADMIN_HASH" MailFrom="${MAIL_FROM:-}")
+PARAMS=(CodeBucket="$ARTIFACTS" CodeKey="$KEY" AdminUsername="$ADMIN_USERNAME" AdminPasswordHash="$ADMIN_HASH" MailFrom="${MAIL_FROM:-}" ExtraSiteHost="${EXTRA_SITE_HOST:-}")
 [ -n "${GOOGLE_CLIENT_ID:-}" ] && PARAMS+=(GoogleClientId="$GOOGLE_CLIENT_ID" GoogleClientSecret="${GOOGLE_CLIENT_SECRET:?also set GOOGLE_CLIENT_SECRET}")
 aws cloudformation deploy --stack-name "$STACK" --template-file infra/template.yaml \
   --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset --parameter-overrides "${PARAMS[@]}"

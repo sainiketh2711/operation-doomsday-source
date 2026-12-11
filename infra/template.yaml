@@ -16,6 +16,10 @@ Parameters:
     Type: String
     NoEcho: true
     Description: scrypt hash of the organiser password (made by deploy.sh; the password itself is never stored)
+  ExtraSiteHost:
+    Type: String
+    Default: ''
+    Description: Optional extra public hostname (for example a Vercel link in front of the site), without https://
   MailFrom:
     Type: String
     Default: ''
@@ -30,6 +34,7 @@ Parameters:
     NoEcho: true
 
 Conditions:
+  HasExtraHost: !Not [!Equals [!Ref ExtraSiteHost, '']]
   HasMail: !Not [!Equals [!Ref MailFrom, '']]
   HasGoogle: !Not [!Equals [!Ref GoogleClientId, '']]
 
@@ -98,7 +103,7 @@ Resources:
           AllowedMethods: [GET, HEAD]
           # Managed-CachingOptimized, plus Managed-SecurityHeadersPolicy (HSTS, no framing, nosniff)
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
-          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5712b9c8f9cd
+          ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
         CacheBehaviors:
           - PathPattern: /api/*
             TargetOriginId: api
@@ -167,22 +172,33 @@ Resources:
 
   UserPoolClient:
     Type: AWS::Cognito::UserPoolClient
-    DependsOn: [Distribution, GoogleProvider]
+    DependsOn: [Distribution]
     Properties:
       UserPoolId: !Ref UserPool
       GenerateSecret: false
       AllowedOAuthFlowsUserPoolClient: true
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, email, profile]
-      SupportedIdentityProviders: !If [HasGoogle, [COGNITO, Google], [COGNITO]]
-      CallbackURLs:
-        - !Sub 'https://${Distribution.DomainName}/portal.html'
-        - !Sub 'https://${Distribution.DomainName}/admin.html'
-        - http://localhost:5500/portal.html
-        - http://localhost:5500/admin.html
-      LogoutURLs:
-        - !Sub 'https://${Distribution.DomainName}/'
-        - http://localhost:5500/
+      SupportedIdentityProviders: !If [HasGoogle, [COGNITO, !Ref GoogleProvider], [COGNITO]]
+      CallbackURLs: !If
+        - HasExtraHost
+        - - !Sub 'https://${Distribution.DomainName}/portal.html'
+          - !Sub 'https://${Distribution.DomainName}/admin.html'
+          - !Sub 'https://${ExtraSiteHost}/portal.html'
+          - !Sub 'https://${ExtraSiteHost}/admin.html'
+          - http://localhost:5500/portal.html
+          - http://localhost:5500/admin.html
+        - - !Sub 'https://${Distribution.DomainName}/portal.html'
+          - !Sub 'https://${Distribution.DomainName}/admin.html'
+          - http://localhost:5500/portal.html
+          - http://localhost:5500/admin.html
+      LogoutURLs: !If
+        - HasExtraHost
+        - - !Sub 'https://${Distribution.DomainName}/'
+          - !Sub 'https://${ExtraSiteHost}/'
+          - http://localhost:5500/
+        - - !Sub 'https://${Distribution.DomainName}/'
+          - http://localhost:5500/
       ExplicitAuthFlows: [ALLOW_REFRESH_TOKEN_AUTH]
       IdTokenValidity: 60
       AccessTokenValidity: 60
