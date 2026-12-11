@@ -137,16 +137,21 @@
       pay = `<div class="empty">${isLeader ? `Tick the <b>${t.payersRequired}</b> teammates who will pay ₹${t.feeInr} each (any two, including you), then press Save payers.` : 'Your team leader will choose which two teammates pay ₹' + t.feeInr + ' each.'}</div>`;
     } else if (me && me.isPayer) {
       if (me.payStatus === 'VERIFIED') pay = `<div class="msg ok">Your ₹${t.feeInr} payment is verified. Thank you!</div>`;
+      else if (me.payStatus === 'CLAIMED') pay = `
+        <div class="msg">
+          <b>Payment under process: verifying.</b><br>
+          You've told us you've paid${me.payRef ? ` (ref: ${esc(me.payRef)})` : ''}. The organisers are checking it, so there's no need to pay again.<br>
+          <span class="muted">For further details, contact <b style="color:var(--text)">${esc(t.contactName)}</b> on <a href="tel:${esc(t.contactPhone.replace(/\s/g, ''))}">${esc(t.contactPhone)}</a>.</span>
+        </div>`;
       else pay = `
         <div class="stack">
-          ${me.payStatus === 'CLAIMED' ? `<div class="msg">You told us you've paid. The organisers will verify it soon.</div>` : ''}
-          ${me.payStatus === 'REJECTED' ? `<div class="msg err">The organisers couldn't match your payment. Please check and submit again, or contact them.</div>` : ''}
+          ${me.payStatus === 'REJECTED' ? `<div class="msg err">The organisers couldn't match your payment. Please check and try again, or contact ${esc(t.contactName)} on <a href="tel:${esc(t.contactPhone.replace(/\s/g, ''))}">${esc(t.contactPhone)}</a>.</div>` : ''}
           <ol style="margin:0;padding-left:20px;display:grid;gap:12px">
             <li>Pay <b>₹${t.feeInr}</b> on the official RUAS portal.<br>
               <a class="btn sm" style="margin-top:8px" href="${esc(t.payUrl)}" target="_blank" rel="noopener">Open RUAS payment page ↗</a></li>
-            <li>Come back and tell us you've paid. Add your RUAS receipt / transaction number if you have one.
+            <li>After paying, come back and tell us. Add your RUAS receipt / transaction number if you have one. <b>You can only do this once</b>, so pay first.
               <div class="row" style="margin-top:8px"><input id="ref" maxlength="60" placeholder="Receipt / transaction no. (optional)" value="${esc(me.payRef || '')}" style="max-width:320px">
-              <button class="btn" id="claim" type="button">${me.payStatus === 'CLAIMED' ? 'Update' : "I've paid"}</button></div></li>
+              <button class="btn" id="claim" type="button">I've paid</button></div></li>
           </ol>
         </div>`;
     } else {
@@ -157,7 +162,8 @@
       ${eventBanner()}
       <div class="row between" style="margin-bottom:6px">
         <div><p class="eyebrow">YOUR TEAM ROOM · ${esc(t.teamId)}</p><h1 style="margin:6px 0 0">${esc(t.teamName)}</h1>
-        <p class="muted" style="margin:4px 0 0">${esc(t.college)}</p></div>
+        <p class="muted" style="margin:4px 0 0">${esc(t.college)}</p>
+        ${state.event.eventDate || state.event.venue ? `<p class="small" style="margin:8px 0 0;color:var(--lime)">${esc([state.event.eventDate, state.event.venue].filter(Boolean).join(' · '))}</p>` : ''}</div>
         <span class="chip ${stCls}" style="font-size:12px;padding:7px 14px">${stLabel}</span>
       </div>
 
@@ -218,8 +224,10 @@
     boxes.forEach(b => b.addEventListener('change', sync)); sync();
     document.getElementById('savePayers')?.addEventListener('click', () => act('/api/team/payers',
       { memberIds: boxes.filter(b => b.checked).map(b => b.dataset.payer) }, 'memberErr', 'Payers saved'));
-    document.getElementById('claim')?.addEventListener('click', () => act('/api/team/pay-claim',
-      { reference: document.getElementById('ref').value }, 'payErr', 'Thanks! The organisers will verify your payment.'));
+    document.getElementById('claim')?.addEventListener('click', () => {
+      if (!confirm(`Only press OK if you have ALREADY paid ₹${t.feeInr} on the RUAS portal.\n\nAfter this you can't pay again from here; the organisers will verify your payment.`)) return;
+      act('/api/team/pay-claim', { reference: document.getElementById('ref').value }, 'payErr', 'Thanks! The organisers will verify your payment.');
+    });
     view.querySelectorAll('[data-remove]').forEach(b => b.addEventListener('click', () => {
       const self = b.dataset.remove === t.me;
       if (!confirm(self ? 'Leave this team?' : 'Remove this member from the team?')) return;

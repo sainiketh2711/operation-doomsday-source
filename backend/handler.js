@@ -15,6 +15,8 @@ exports.handler = async event => {
     ? { sub: claims.sub, email: String(claims.email || '').toLowerCase(), name: claims.name || '', isAdmin: false }
     : null;
   const authz = event.headers?.authorization || '';
+  const xff = String(event.headers?.['x-forwarded-for'] || '').split(',').map(x => x.trim()).filter(Boolean);
+  const ip = xff.length ? xff[xff.length - 1] : (event.requestContext.http.sourceIp || '');
   let body = {};
   if (event.body) {
     try {
@@ -26,7 +28,7 @@ exports.handler = async event => {
     method: event.requestContext.http.method,
     path: event.rawPath.replace(/\/+$/, '') || '/',
     query: event.queryStringParameters || {},
-    body, user, bearer: authz.replace(/^Bearer\s+/i, '')
+    body, user, ip, bearer: authz.replace(/^Bearer\s+/i, '')
   });
   return {
     statusCode: res.status,

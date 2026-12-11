@@ -145,8 +145,25 @@ function dynamoStore(table, clientConfig = {}) {
       catch (e) { if (e.name !== 'TransactionCanceledException') throw e; }
     },
 
-    async putMember(teamId, member) {
-      await doc.send(new PutCommand({ TableName: table, Item: { pk: 'TEAM#' + teamId, sk: 'MEMBER#' + member.memberId, ...member } }));
+    async putMember(teamId, member, opts = {}) {
+      const params = { TableName: table, Item: { pk: 'TEAM#' + teamId, sk: 'MEMBER#' + member.memberId, ...member } };
+      if (opts.ifPayStatus) {
+        params.ConditionExpression = 'payStatus = :prev';
+        params.ExpressionAttributeValues = { ':prev': opts.ifPayStatus };
+      }
+      try { await doc.send(new PutCommand(params)); }
+      catch (e) {
+        if (e.name === 'ConditionalCheckFailedException') throw new HttpError(409, 'This payment was just updated by someone else. Please refresh.');
+        throw e;
+      }
+    },
+    async appendLog(entry) {
+      await doc.send(new PutCommand({ TableName: table, Item: { pk: 'LOG', sk: entry.at + '#' + Math.random().toString(36).slice(2, 7), ...entry } }));
+    },
+    async listLog(n) {
+      const r = await doc.send(new QueryCommand({ TableName: table, KeyConditionExpression: 'pk = :p',
+        ExpressionAttributeValues: { ':p': 'LOG' }, ScanIndexForward: false, Limit: n }));
+      return r.Items.map(strip);
     },
     async putMeta(meta) {
       await doc.send(new PutCommand({ TableName: table, Item: { pk: 'TEAM#' + meta.teamId, sk: 'META', ...meta } }));

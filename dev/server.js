@@ -41,6 +41,7 @@ http.createServer(async (req, res) => {
     const out = await api.handle({
       method: req.method, path: url.pathname.replace(/\/+$/, ''),
       query: Object.fromEntries(url.searchParams), body, user: devUser(req.headers.authorization),
+      ip: req.socket.remoteAddress,
       bearer: String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
     });
     res.writeHead(out.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });

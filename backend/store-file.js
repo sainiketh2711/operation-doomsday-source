@@ -62,9 +62,14 @@ function fileStore(file) {
       save();
     },
 
-    async putMember(teamId, member) {
+    async appendLog(entry) { db.log = db.log || []; db.log.push(copy(entry)); save(); },
+    async listLog(n) { return (db.log || []).slice(-n).reverse(); },
+
+    async putMember(teamId, member, opts = {}) {
       const t = db.teams[teamId];
       if (!t) throw new HttpError(404, 'Team not found.');
+      if (opts.ifPayStatus && (t.members[member.memberId] || {}).payStatus !== opts.ifPayStatus)
+        throw new HttpError(409, 'This payment was just updated by someone else. Please refresh.');
       t.members[member.memberId] = copy(member);
       save();
     },

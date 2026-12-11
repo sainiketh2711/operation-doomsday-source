@@ -10,6 +10,8 @@ const PAY_URL = 'https://ruasportal.msruas.ac.in/asd_EventPublicUserMaster.htm?e
 const MIN_MEMBERS = 3;
 const MAX_MEMBERS = 4;
 const PAYERS_REQUIRED = 2;
+const CONTACT_NAME = 'Sainiketh';
+const CONTACT_PHONE = '+91 98803 84740';
 const FEE_INR = 25;
 const INVITE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -93,6 +95,7 @@ function memberView(team, viewerId) {
     verifiedCount: members.filter(m => m.isPayer && m.payStatus === 'VERIFIED').length,
     minMembers: MIN_MEMBERS, maxMembers: MAX_MEMBERS, payersRequired: PAYERS_REQUIRED, feeInr: FEE_INR,
     payUrl: PAY_URL,
+    contactName: CONTACT_NAME, contactPhone: CONTACT_PHONE,
     me: viewerId,
     members: members.map(m => ({
       memberId: m.memberId, name: m.name, isLeader: !!m.isLeader, isPayer: !!m.isPayer,
@@ -170,6 +173,11 @@ function createApi(store, opts = {}) {
     return { name, phone };
   }
 
+  async function audit(ctx, action, detail) {
+    try { await store.appendLog({ at: now(), by: ctx.user.email || 'organiser', ip: ctx.ip || '', action, detail }); }
+    catch (e) { console.error('audit failed:', e.message); }
+  }
+
   const routes = {};
   const route = (method, path, fn) => { routes[method + ' ' + path] = fn; };
 
@@ -178,7 +186,8 @@ function createApi(store, opts = {}) {
 
   route('POST', '/api/admin/login', async ctx => {
     if (!adminConfigured) fail(503, 'Organiser login is not set up yet.');
-    const st = (await store.getKV('adminlogin')) || { fails: 0, lockedUntil: 0 };
+    const lockKey = 'adminlogin:' + (ctx.ip || 'unknown');
+    const st = (await store.getKV(lockKey)) || { fails: 0, lockedUntil: 0 };
     if (st.lockedUntil > Date.now()) {
       fail(429, `Too many wrong attempts. Try again in ${Math.ceil((st.lockedUntil - Date.now()) / 60000)} minute(s).`);
     }
@@ -187,10 +196,11 @@ function createApi(store, opts = {}) {
     if (!(userOk && passOk)) {
       st.fails = (st.fails || 0) + 1;
       if (st.fails >= LOCK_AFTER) { st.lockedUntil = Date.now() + LOCK_MS; st.fails = 0; }
-      await store.putKV('adminlogin', st);
+      await store.putKV(lockKey, st);
       fail(401, 'Wrong username or password.');
     }
-    await store.putKV('adminlogin', { fails: 0, lockedUntil: 0 });
+    await store.putKV(lockKey, { fails: 0, lockedUntil: 0 });
+    await audit({ user: { email: opts.adminUser }, ip: ctx.ip }, 'login', 'signed in');
     const exp = Date.now() + ADMIN_SESSION_MS;
     return { status: 200, body: { token: signToken({ u: opts.adminUser, exp }, sessionSecret), expiresAt: exp, username: opts.adminUser } };
   });
@@ -269,8 +279,8 @@ function createApi(store, opts = {}) {
     const byId = new Map(team.members.map(m => [m.memberId, m]));
     if (!ids.every(id => byId.has(id))) fail(400, 'Payers must be members of your team.');
     for (const m of team.members) {
-      if (m.isPayer && !ids.includes(m.memberId) && m.payStatus === 'VERIFIED')
-        fail(409, `${m.name}'s payment is already verified, so they cannot be swapped out. Ask the organisers.`);
+      if (m.isPayer && !ids.includes(m.memberId) && (m.payStatus === 'VERIFIED' || m.payStatus === 'CLAIMED'))
+        fail(409, `${m.name} has already paid (${m.payStatus === 'VERIFIED' ? 'verified' : 'under verification'}), so they can't be swapped out. Contact ${CONTACT_NAME} if this needs changing.`);
     }
     for (const m of team.members) {
       const shouldPay = ids.includes(m.memberId);
@@ -289,10 +299,12 @@ function createApi(store, opts = {}) {
     const me = team.members.find(m => m.memberId === user.sub);
     if (!me || !me.isPayer) fail(403, 'You were not chosen as one of the two payers.');
     if (me.payStatus === 'VERIFIED') fail(409, 'Your payment is already verified.');
+    if (me.payStatus === 'CLAIMED') fail(409, 'Your payment is already under verification. No need to pay again.');
+    const prevStatus = me.payStatus;
     me.payStatus = 'CLAIMED';
     me.payRef = clean(ctx.body.reference, 60);
     me.claimedAt = now();
-    await store.putMember(team.meta.teamId, me);
+    await store.putMember(team.meta.teamId, me, { ifPayStatus: prevStatus });
     return { status: 200, body: { team: memberView(team, user.sub) } };
   });
 
@@ -308,7 +320,8 @@ function createApi(store, opts = {}) {
     if (target.isLeader) {
       if (team.members.length > 1) fail(409, 'The leader cannot leave while others are in the team. Remove the others first, or ask the organisers.');
     }
-    if (target.isPayer && target.payStatus === 'VERIFIED') fail(409, 'This member\'s payment is verified. Ask the organisers to change it.');
+    if (target.isPayer && (target.payStatus === 'VERIFIED' || target.payStatus === 'CLAIMED'))
+      fail(409, `${target.name} has already paid, so they can't leave or be removed. Contact ${CONTACT_NAME} if this needs changing.`);
     if (team.members.length === 1) {
       await store.deleteTeam(team.meta.teamId);
       return { status: 200, body: { team: null } };
@@ -337,10 +350,12 @@ function createApi(store, opts = {}) {
     const m = team.members.find(x => x.memberId === memberId);
     if (!m) fail(404, 'Member not found.');
     if (!m.isPayer) fail(400, 'This member is not one of the two payers.');
+    const prevStatus = m.payStatus;
     if (action === 'approve') { m.payStatus = 'VERIFIED'; m.verifiedAt = now(); m.verifiedBy = admin.email; }
     if (action === 'reject') { m.payStatus = 'REJECTED'; m.verifiedAt = ''; m.verifiedBy = ''; }
     if (action === 'undo') { m.payStatus = 'NONE'; m.payRef = ''; m.claimedAt = ''; m.verifiedAt = ''; m.verifiedBy = ''; }
-    await store.putMember(teamId, m);
+    await store.putMember(teamId, m, { ifPayStatus: prevStatus });
+    await audit(ctx, action, `${team.meta.teamName} (${teamId}): ${m.name}`);
     return { status: 200, body: { team: adminView(team) } };
   });
 
@@ -359,7 +374,13 @@ function createApi(store, opts = {}) {
       m.payStatus = 'NONE'; m.payRef = ''; m.claimedAt = ''; m.verifiedAt = ''; m.verifiedBy = '';
       await store.putMember(team.meta.teamId, m);
     }
+    await audit(ctx, 'change-payers', `${team.meta.teamName} (${team.meta.teamId})`);
     return { status: 200, body: { team: adminView(team) } };
+  });
+
+  route('GET', '/api/admin/log', async ctx => {
+    requireAdmin(ctx);
+    return { status: 200, body: { log: await store.listLog(150) } };
   });
 
   route('POST', '/api/admin/team-edit', async ctx => {
@@ -380,14 +401,17 @@ function createApi(store, opts = {}) {
       m.phone = clean(edit.phone, 18);
       await store.putMember(team.meta.teamId, m);
     }
+    await audit(ctx, 'edit-team', `${teamName} (${team.meta.teamId})`);
     return { status: 200, body: { team: adminView(team) } };
   });
 
   route('POST', '/api/admin/team-delete', async ctx => {
     requireAdmin(ctx);
     const teamId = clean(ctx.body.teamId, 30);
-    if (!await store.getTeam(teamId)) fail(404, 'Team not found.');
+    const doomed = await store.getTeam(teamId);
+    if (!doomed) fail(404, 'Team not found.');
     await store.deleteTeam(teamId);
+    await audit(ctx, 'delete-team', `${doomed.meta.teamName} (${teamId}), ${doomed.members.length} members`);
     return { status: 200, body: { ok: true } };
   });
 
@@ -397,6 +421,7 @@ function createApi(store, opts = {}) {
     if (!['open', 'paused', 'closed'].includes(registrationStatus)) fail(400, 'Invalid registration status.');
     const s = { eventDate: clean(ctx.body.eventDate, 100), venue: clean(ctx.body.venue, 160), registrationStatus, updatedAt: now() };
     await store.putSettings(s);
+    await audit(ctx, 'settings', `registration ${registrationStatus}; ${s.eventDate || 'no date'}; ${s.venue || 'no venue'}`);
     return { status: 200, body: await settings() };
   });
 
@@ -410,7 +435,7 @@ function createApi(store, opts = {}) {
         const t = readToken(req.bearer, sessionSecret);
         if (t) user = { sub: 'admin', email: t.u, name: t.u, isAdmin: true };
       }
-      const res = await fn({ user, body: req.body || {}, query: req.query || {} });
+      const res = await fn({ user, body: req.body || {}, query: req.query || {}, ip: req.ip || '' });
       return res;
     } catch (e) {
       if (e instanceof HttpError) return { status: e.status, body: { error: e.message } };

@@ -46,6 +46,19 @@
     catch (e) { toast(e.message, true); }
   }
 
+  // ---------- helpers: duplicates + WhatsApp reminders ----------
+  function duplicateIndex() {
+    const names = new Map(), teamKeys = new Map();
+    for (const t of data.teams) {
+      const tk = norm(t.teamName) + '|' + norm(t.college);
+      (teamKeys.get(tk) || teamKeys.set(tk, []).get(tk)).push(t.teamId);
+      for (const m of t.members) { const k = norm(m.name); (names.get(k) || names.set(k, new Set()).get(k)).add(t.teamId); }
+    }
+    return { names, teamKeys };
+  }
+  const waPhone = raw => { const d = String(raw || '').replace(/\D/g, ''); return d.length === 10 ? '91' + d : (d.length >= 11 ? d : ''); };
+  const waLink = (phone, text) => waPhone(phone) ? `https://wa.me/${waPhone(phone)}?text=${encodeURIComponent(text)}` : '';
+
   // ---------- derived ----------
   function stats() {
     const T = data.teams, members = T.flatMap(t => t.members);
@@ -69,18 +82,20 @@
       ${m.payRef ? `<span class="hint" title="Reference given by the payer">ref: ${esc(m.payRef)}</span>` : ''}
       ${m.payStatus !== 'VERIFIED' ? `<button class="btn sm" data-pay="approve" data-t="${esc(t.teamId)}" data-m="${esc(m.memberId)}" type="button">Approve</button>` : ''}
       ${m.payStatus === 'CLAIMED' ? `<button class="btn danger sm" data-pay="reject" data-t="${esc(t.teamId)}" data-m="${esc(m.memberId)}" type="button">Reject</button>` : ''}
+      ${(m.payStatus === 'NONE' || m.payStatus === 'REJECTED') && waLink(m.phone, '') ? `<a class="btn ghost sm" target="_blank" rel="noopener" href="${esc(waLink(m.phone, `Hi ${m.name}, your Operation Doomsday team "${t.teamName}" is waiting for your ₹${data.fee} payment on the RUAS portal. Please pay and then mark "I've paid" in your team room.`))}">Remind</a>` : ''}
       ${m.payStatus === 'VERIFIED' || m.payStatus === 'REJECTED' ? `<button class="btn ghost sm" data-pay="undo" data-t="${esc(t.teamId)}" data-m="${esc(m.memberId)}" type="button">Undo</button>` : ''}</div>`;
   }
 
   function render() {
     document.getElementById('who').hidden = false;
-    const s = stats(), rows = visible();
+    const s = stats(), rows = visible(), dup = duplicateIndex();
     const queue = data.teams.flatMap(t => t.members.filter(m => m.isPayer && m.payStatus === 'CLAIMED').map(m => ({ t, m })));
     view.innerHTML = `
       <div class="row between" style="margin-bottom:14px">
         <div><p class="eyebrow">ORGANISER</p><h1 style="margin:6px 0 0">Control room</h1></div>
         <div class="row">
           <span class="chip ${data.event.registrationStatus === 'open' ? 'ok' : 'bad'}">Registration ${esc(data.event.registrationStatus)}</span>
+          <button class="btn ghost sm" id="activityBtn" type="button">Activity</button>
           <button class="btn ghost sm" id="settingsBtn" type="button">Event settings</button>
           <button class="btn sm" id="exportBtn" type="button">Download Excel ↓</button>
         </div>
@@ -120,10 +135,12 @@
             const [sl, sc] = STATUS[t.status] || ['', ''];
             const payers = t.members.filter(m => m.isPayer);
             return `<tr>
-              <td><span class="tid">${esc(t.teamId)}</span><br>${esc(t.teamName)}${t.source === 'legacy' ? '<br><span class="chip">Old site</span>' : ''}</td>
+              <td><span class="tid">${esc(t.teamId)}</span><br>${esc(t.teamName)}${t.source === 'legacy' ? '<br><span class="chip">Old site</span>' : ''}
+                ${(dup.teamKeys.get(norm(t.teamName) + '|' + norm(t.college)) || []).length > 1 ? `<br><span class="chip bad" title="Another team has the same name and college">Same name as ${esc(dup.teamKeys.get(norm(t.teamName) + '|' + norm(t.college)).filter(x => x !== t.teamId).join(', '))}</span>` : ''}</td>
               <td>${esc(t.college)}</td>
-              <td><div class="mini">${t.members.map(m => `<div>${esc(m.name)}${m.isLeader ? ' <span class="chip ok">Leader</span>' : ''}${m.email ? `<br><span class="hint">${esc(m.email)}${m.phone ? ' · ' + esc(m.phone) : ''}</span>` : ''}</div>`).join('')}</div>
-                <span class="chip" style="margin-top:6px">${t.members.length}/4 members</span></td>
+              <td><div class="mini">${t.members.map(m => `<div>${esc(m.name)}${m.isLeader ? ' <span class="chip ok">Leader</span>' : ''}${(() => { const o = [...(dup.names.get(norm(m.name)) || [])].filter(x => x !== t.teamId); return o.length ? ` <span class="chip bad" title="This name is also in another team">also in ${esc(o.join(', '))}</span>` : ''; })()}${m.email ? `<br><span class="hint">${esc(m.email)}${m.phone ? ' · ' + esc(m.phone) : ''}</span>` : ''}</div>`).join('')}</div>
+                <span class="chip" style="margin-top:6px">${t.members.length}/4 members</span>
+                ${t.members.length < 3 && (t.members.find(m => m.isLeader) || {}).phone ? `<a class="btn ghost sm" style="margin-top:6px" target="_blank" rel="noopener" href="${esc(waLink(t.members.find(m => m.isLeader).phone, `Hi, your Operation Doomsday team "${t.teamName}" has ${t.members.length} member(s). A team needs 3-4 members. Share your team link with friends to complete it.`))}">Remind leader</a>` : ''}</td>
               <td><div class="mini">${payers.length ? payers.map(m => payCell(t, m)).join('') : '<span class="hint">Not chosen yet</span>'}</div></td>
               <td><span class="chip ${sc}">${sl}</span></td>
               <td class="small muted">${ist(t.createdAt)}</td>
@@ -145,6 +162,7 @@
     document.getElementById('refreshBtn').addEventListener('click', () => load().then(() => toast('Refreshed')).catch(e => toast(e.message, true)));
     document.getElementById('exportBtn').addEventListener('click', exportExcel);
     document.getElementById('settingsBtn').addEventListener('click', openSettings);
+    document.getElementById('activityBtn').addEventListener('click', openActivity);
     const file = document.getElementById('csvFile');
     document.getElementById('csvBtn').addEventListener('click', () => file.click());
     file.addEventListener('change', () => file.files[0] && file.files[0].text().then(matchCsv));
@@ -220,6 +238,19 @@
   const closeModal = () => { modal.hidden = true; modalBody.innerHTML = ''; };
   modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+  async function openActivity() {
+    openModal('<h2>Activity</h2><p class="muted">Loading…</p>');
+    try {
+      const { log } = await api('/api/admin/log');
+      const label = { approve: 'Approved payment', reject: 'Rejected payment', undo: 'Reset payment', login: 'Signed in', settings: 'Changed settings', 'edit-team': 'Edited team', 'delete-team': 'Deleted team', 'change-payers': 'Changed payers' };
+      modalBody.innerHTML = `<h2>Activity</h2><p class="hint" style="margin-top:0">Everything done in the control room (newest first). All organisers share one login, so this shows what was done and when, plus the network address.</p>
+        <div class="scroll"><table class="tbl"><thead><tr><th>When (IST)</th><th>What</th><th>Details</th><th>From</th></tr></thead><tbody>
+        ${log.map(l => `<tr><td class="small">${istFull(l.at)}</td><td><b>${esc(label[l.action] || l.action)}</b></td><td class="small">${esc(l.detail)}</td><td class="hint">${esc(l.ip)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nothing yet.</td></tr>'}
+        </tbody></table></div><div class="row" style="margin-top:14px"><button class="btn ghost" id="cx" type="button">Close</button></div>`;
+      document.getElementById('cx').onclick = closeModal;
+    } catch (e) { modalBody.innerHTML = `<h2>Activity</h2><div class="msg err">${esc(e.message)}</div>`; }
+  }
 
   function openSettings() {
     const e = data.event;

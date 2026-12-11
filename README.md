@@ -22,6 +22,18 @@ Organisers sign in with one shared **username and password** (username `Doomsday
 
 Teams that registered on the old site are imported as-is (see "Importing old registrations").
 
+## Safeguards
+
+- Once a payer has clicked "I've paid", the pay button disappears: the payer sees "under process: verifying" with Sainiketh's number (+91 98803 84740). A payer whose claim is rejected can try again.
+- A payer who has submitted or verified a payment can't be swapped out, removed or leave the team, so a payment can't be silently lost. Organisers can still change it.
+- An organiser decision can't be overwritten by a stale click (conditional write), and every control-room action is recorded in **Activity** (who/when/from where).
+- The control room flags duplicates: same team name and college, or the same person in more than one team.
+- **Remind** buttons open WhatsApp with a ready message for unpaid payers and for teams that have fewer than 3 members.
+- The login lock (5 wrong tries = 15 minutes) applies per visitor address, so a stranger can't lock the organisers out.
+- The DynamoDB table has deletion protection, point-in-time recovery and is retained if the stack is deleted. CloudFront adds security headers (HSTS, no framing).
+
+Run the rule checks any time with `npm test` (no AWS needed).
+
 ## Run it locally (no AWS needed)
 
 ```bash

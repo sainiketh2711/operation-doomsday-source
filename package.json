@@ -5,6 +5,7 @@
   "description": "Operation Doomsday team registration (AWS: Cognito, Lambda, DynamoDB, CloudFront)",
   "scripts": {
     "dev": "node dev/server.js",
+    "test": "node backend/test.js",
     "seed:local": "node backend/seed-legacy.js --local"
   },
   "devDependencies": {
