@@ -37,7 +37,10 @@ async function main() {
       const verified = (t.verified || []).includes(name);
       return {
         memberId: 'legacy-' + (i + 1) + '-' + slug(name),
-        name, email: '', phone: '',
+        name,
+        // the old form only recorded the team leader's contact details
+        email: t.leaderName === name ? (t.leaderEmail || '').toLowerCase() : '',
+        phone: t.leaderName === name ? (t.leaderPhone || '') : '',
         isLeader: false, isPayer,
         payStatus: isPayer ? (verified ? 'VERIFIED' : 'NONE') : 'NONE',
         payRef: '', claimedAt: '',
