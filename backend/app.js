@@ -32,6 +32,38 @@ function newInviteCode() {
   return out;
 }
 
+// ---------- organiser login (one shared username + password) ----------
+const ADMIN_SESSION_MS = 12 * 60 * 60 * 1000;
+const LOCK_AFTER = 5, LOCK_MS = 15 * 60 * 1000;
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  return 'scrypt$' + salt.toString('hex') + '$' + crypto.scryptSync(password, salt, 32).toString('hex');
+}
+function verifyPassword(password, stored) {
+  const [kind, saltHex, hashHex] = String(stored || '').split('$');
+  if (kind !== 'scrypt' || !saltHex || !hashHex) return false;
+  const want = Buffer.from(hashHex, 'hex');
+  const got = crypto.scryptSync(String(password), Buffer.from(saltHex, 'hex'), want.length);
+  return got.length === want.length && crypto.timingSafeEqual(got, want);
+}
+const b64u = b => Buffer.from(b).toString('base64url');
+function signToken(payload, secret) {
+  const body = b64u(JSON.stringify(payload));
+  return 'adm.' + body + '.' + crypto.createHmac('sha256', secret).update(body).digest('base64url');
+}
+function readToken(token, secret) {
+  const [tag, body, sig] = String(token || '').split('.');
+  if (tag !== 'adm' || !body || !sig) return null;
+  const want = crypto.createHmac('sha256', secret).update(body).digest();
+  const got = Buffer.from(sig, 'base64url');
+  if (got.length !== want.length || !crypto.timingSafeEqual(got, want)) return null;
+  try {
+    const p = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    return p.exp > Date.now() ? p : null;
+  } catch { return null; }
+}
+
 // ---------- derived state ----------
 function teamStatus(members) {
   const payers = members.filter(m => m.isPayer);
@@ -110,6 +142,10 @@ function createApi(store, opts = {}) {
     if (s.registrationStatus !== 'open') fail(403, 'Team registration is not open right now.');
   }
 
+  const adminConfigured = !!(opts.adminUser && opts.adminPasswordHash);
+  // The signing key is derived from the stored password hash, so changing the password logs everyone out.
+  const sessionSecret = crypto.createHash('sha256').update('doomsday-session:' + (opts.adminPasswordHash || '')).digest();
+
   function requireUser(ctx) { if (!ctx.user) fail(401, 'Please sign in.'); return ctx.user; }
   function requireAdmin(ctx) {
     const u = requireUser(ctx);
@@ -140,12 +176,31 @@ function createApi(store, opts = {}) {
   // ----- public -----
   route('GET', '/api/event', async () => ({ status: 200, body: await settings() }));
 
+  route('POST', '/api/admin/login', async ctx => {
+    if (!adminConfigured) fail(503, 'Organiser login is not set up yet.');
+    const st = (await store.getKV('adminlogin')) || { fails: 0, lockedUntil: 0 };
+    if (st.lockedUntil > Date.now()) {
+      fail(429, `Too many wrong attempts. Try again in ${Math.ceil((st.lockedUntil - Date.now()) / 60000)} minute(s).`);
+    }
+    const userOk = clean(ctx.body.username, 60).toLowerCase() === String(opts.adminUser).toLowerCase();
+    const passOk = verifyPassword(typeof ctx.body.password === 'string' ? ctx.body.password.slice(0, 200) : '', opts.adminPasswordHash);
+    if (!(userOk && passOk)) {
+      st.fails = (st.fails || 0) + 1;
+      if (st.fails >= LOCK_AFTER) { st.lockedUntil = Date.now() + LOCK_MS; st.fails = 0; }
+      await store.putKV('adminlogin', st);
+      fail(401, 'Wrong username or password.');
+    }
+    await store.putKV('adminlogin', { fails: 0, lockedUntil: 0 });
+    const exp = Date.now() + ADMIN_SESSION_MS;
+    return { status: 200, body: { token: signToken({ u: opts.adminUser, exp }, sessionSecret), expiresAt: exp, username: opts.adminUser } };
+  });
+
   // ----- participant -----
   route('GET', '/api/me', async ctx => {
     const user = requireUser(ctx);
     const team = await myTeam(user);
     return { status: 200, body: {
-      user: { email: user.email, name: user.name || '', isAdmin: !!user.isAdmin },
+      user: { email: user.email, name: user.name || '' },
       event: await settings(),
       team: team ? memberView(team, user.sub) : null
     } };
@@ -350,7 +405,12 @@ function createApi(store, opts = {}) {
     try {
       const fn = routes[req.method + ' ' + req.path];
       if (!fn) fail(404, 'Not found.');
-      const res = await fn({ user: req.user || null, body: req.body || {}, query: req.query || {} });
+      let user = req.user || null;
+      if (!user && req.bearer && req.bearer.startsWith('adm.')) {
+        const t = readToken(req.bearer, sessionSecret);
+        if (t) user = { sub: 'admin', email: t.u, name: t.u, isAdmin: true };
+      }
+      const res = await fn({ user, body: req.body || {}, query: req.query || {} });
       return res;
     } catch (e) {
       if (e instanceof HttpError) return { status: e.status, body: { error: e.message } };
@@ -362,4 +422,4 @@ function createApi(store, opts = {}) {
   return { handle, settings };
 }
 
-module.exports = { createApi, HttpError, teamStatus, newTeamId, newInviteCode, clean, slug, validEmail, PAY_URL, MAX_MEMBERS };
+module.exports = { hashPassword, verifyPassword, createApi, HttpError, teamStatus, newTeamId, newInviteCode, clean, slug, validEmail, PAY_URL, MAX_MEMBERS };

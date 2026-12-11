@@ -248,10 +248,6 @@
   async function refresh(quiet) {
     try {
       state = await api('/api/me');
-      if (state.user.isAdmin && !document.getElementById('adminLink')) {
-        const a = document.createElement('a'); a.id = 'adminLink'; a.className = 'btn ghost sm'; a.href = 'admin.html'; a.textContent = 'Control room';
-        document.getElementById('who').prepend(a);
-      }
       const typing = document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
       if (!quiet || !typing) render();
     } catch (e) {

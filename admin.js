@@ -2,7 +2,21 @@
   const view = document.getElementById('view');
   const modal = document.getElementById('modal'), modalBody = document.getElementById('modalBody');
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const api = odAuth.api;
+  // Organiser session: a signed token from POST /api/admin/login, kept in this browser only.
+  const SKEY = 'od_admin_v1';
+  const session = () => { try { const s = JSON.parse(localStorage.getItem(SKEY) || 'null'); return s && s.exp > Date.now() ? s : null; } catch { return null; } };
+  async function api(path, { method = 'GET', body } = {}) {
+    const s = session();
+    const r = await fetch(path, {
+      method, cache: 'no-store',
+      headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(s ? { Authorization: 'Bearer ' + s.token } : {}) },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const data = await r.json().catch(() => ({}));
+    if (r.status === 401 && path !== '/api/admin/login') localStorage.removeItem(SKEY);
+    if (!r.ok) { const e = new Error(data.error || 'Request failed.'); e.status = r.status; throw e; }
+    return data;
+  }
   let data = null;                    // { teams, event, fee }
   const filters = { q: '', status: 'all' };
   let csvSuggestions = [];            // [{teamId, memberId, who, team, hit}]
@@ -272,28 +286,40 @@
   // ---------- boot ----------
   function signIn(note) {
     document.getElementById('who').hidden = true;
-    view.innerHTML = `<section class="card glow stack" style="max-width:480px;margin:40px auto">
+    view.innerHTML = `<section class="card glow stack" style="max-width:440px;margin:40px auto">
       <p class="eyebrow">ORGANISERS ONLY</p><h1 style="font-size:50px">Control room</h1>
-      ${note ? `<div class="msg err">${esc(note)}</div>` : ''}
-      <button class="btn" id="go" type="button">Sign in</button></section>`;
-    document.getElementById('go').addEventListener('click', () => odAuth.login(odAuth.hasGoogle ? 'Google' : undefined));
+      <form id="lf" class="stack">
+        <label>Username<input name="username" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+        <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+        <div id="lErr">${note ? `<div class="msg err">${esc(note)}</div>` : ''}</div>
+        <button class="btn" type="submit">Sign in</button>
+      </form></section>`;
+    const form = document.getElementById('lf');
+    form.username.focus();
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const btn = form.querySelector('button'); btn.disabled = true;
+      try {
+        const r = await api('/api/admin/login', { method: 'POST', body: { username: form.username.value, password: form.password.value } });
+        localStorage.setItem(SKEY, JSON.stringify({ token: r.token, exp: r.expiresAt, username: r.username }));
+        start();
+      } catch (x) { document.getElementById('lErr').innerHTML = `<div class="msg err">${esc(x.message)}</div>`; btn.disabled = false; form.password.select(); }
+    });
   }
-  document.getElementById('signOut').addEventListener('click', () => odAuth.logout());
+  document.getElementById('signOut').addEventListener('click', () => { localStorage.removeItem(SKEY); location.reload(); });
 
-  (async () => {
-    let note = '';
-    try { await odAuth.init(); } catch (e) { note = e.message; }
-    if (!(await odAuth.token())) return signIn(note);
+  async function start() {
+    const s = session();
+    if (!s) return signIn();
     try {
-      const u = odAuth.user(); document.getElementById('whoEmail').textContent = u ? u.email : '';
+      document.getElementById('whoEmail').textContent = s.username;
       await load();
-      setInterval(() => { if (!document.hidden && modal.hidden && !/^(INPUT|SELECT)$/.test(document.activeElement?.tagName || '')) load().catch(() => {}); }, 30000);
+      if (!start.timer) start.timer = setInterval(() => { if (!document.hidden && modal.hidden && !/^(INPUT|SELECT)$/.test(document.activeElement?.tagName || '')) load().catch(e => { if (e.status === 401) signIn('Your session ended. Please sign in again.'); }); }, 30000);
     } catch (e) {
-      if (e.status === 401) return signIn();
+      if (e.status === 401 || e.status === 403) return signIn(e.status === 401 ? 'Your session ended. Please sign in again.' : '');
       document.getElementById('who').hidden = false;
-      document.getElementById('whoEmail').textContent = (odAuth.user() || {}).email || '';
-      view.innerHTML = `<div class="card"><h2>${e.status === 403 ? 'Not an organiser account' : 'Could not load'}</h2>
-        <p class="muted">${esc(e.message)}${e.status === 403 ? ' Sign in with an organiser account, or ask Rohit to add your email.' : ''}</p></div>`;
+      view.innerHTML = `<div class="card"><h2>Could not load</h2><p class="muted">${esc(e.message)}</p></div>`;
     }
-  })();
+  }
+  start();
 })();

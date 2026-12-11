@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Deploy Operation Doomsday to AWS (CloudFormation + S3/CloudFront).
 #
-#   ADMIN_EMAILS="you@gmail.com,other@gmail.com" ./infra/deploy.sh
+#   ADMIN_PASSWORD='the-organiser-password' ./infra/deploy.sh
+#
+# The control-room login is ADMIN_USERNAME (default "Doomsday") + ADMIN_PASSWORD.
+# The password is never written to git or to AWS in plain text: only a scrypt hash is stored.
 #
 # Optional environment variables:
+#   ADMIN_USERNAME        default Doomsday
 #   AWS_REGION            default ap-southeast-2 (Sydney)
 #   AWS_PROFILE           which local AWS credentials to use
 #   STACK_NAME            default operation-doomsday
@@ -11,7 +15,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-: "${ADMIN_EMAILS:?Set ADMIN_EMAILS to a comma-separated list of organiser emails}"
+: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD to the organiser password}"
+ADMIN_USERNAME="${ADMIN_USERNAME:-Doomsday}"
 REGION="${AWS_REGION:-ap-southeast-2}"
 STACK="${STACK_NAME:-operation-doomsday}"
 export AWS_DEFAULT_REGION="$REGION"
@@ -36,7 +41,8 @@ KEY="backend-$(shasum -a 256 build/backend.zip | cut -c1-16).zip"
 aws s3 cp build/backend.zip "s3://$ARTIFACTS/$KEY" --only-show-errors
 
 # 3. infrastructure
-PARAMS=(CodeBucket="$ARTIFACTS" CodeKey="$KEY" AdminEmails="$ADMIN_EMAILS")
+ADMIN_HASH="$(ADMIN_PASSWORD="$ADMIN_PASSWORD" node -e "console.log(require('./backend/app').hashPassword(process.env.ADMIN_PASSWORD))")"
+PARAMS=(CodeBucket="$ARTIFACTS" CodeKey="$KEY" AdminUsername="$ADMIN_USERNAME" AdminPasswordHash="$ADMIN_HASH")
 [ -n "${GOOGLE_CLIENT_ID:-}" ] && PARAMS+=(GoogleClientId="$GOOGLE_CLIENT_ID" GoogleClientSecret="${GOOGLE_CLIENT_SECRET:?also set GOOGLE_CLIENT_SECRET}")
 aws cloudformation deploy --stack-name "$STACK" --template-file infra/template.yaml \
   --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset --parameter-overrides "${PARAMS[@]}"
@@ -66,5 +72,5 @@ fi
 echo
 echo "Done."
 echo "  Website:       $SITE_URL"
-echo "  Control room:  $SITE_URL/admin.html   (organisers: $ADMIN_EMAILS)"
+echo "  Control room:  $SITE_URL/admin.html   (username: $ADMIN_USERNAME)"
 echo "  Google redirect URI to register: https://$DOMAIN/oauth2/idpresponse"

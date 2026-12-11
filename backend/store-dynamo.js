@@ -50,6 +50,13 @@ function dynamoStore(table, clientConfig = {}) {
   }
 
   return {
+    async getKV(k) {
+      const r = await doc.send(new GetCommand({ TableName: table, Key: { pk: 'KV#' + k, sk: 'META' }, ConsistentRead: true }));
+      return r.Item ? strip(r.Item) : null;
+    },
+    async putKV(k, v) {
+      await doc.send(new PutCommand({ TableName: table, Item: { pk: 'KV#' + k, sk: 'META', ...v } }));
+    },
     async getSettings() {
       const r = await doc.send(new GetCommand({ TableName: table, Key: { pk: 'SETTINGS#event', sk: 'META' } }));
       return r.Item ? strip(r.Item) : {};

@@ -8,9 +8,14 @@ Parameters:
   CodeKey:
     Type: String
     Description: S3 key of the Lambda zip
-  AdminEmails:
+  AdminUsername:
     Type: String
-    Description: Comma-separated emails that get organiser access (must be verified emails)
+    Default: Doomsday
+    Description: Organiser control-room username
+  AdminPasswordHash:
+    Type: String
+    NoEcho: true
+    Description: scrypt hash of the organiser password (made by deploy.sh; the password itself is never stored)
   GoogleClientId:
     Type: String
     Default: ''
@@ -214,7 +219,8 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref Table
-          ADMIN_EMAILS: !Ref AdminEmails
+          ADMIN_USERNAME: !Ref AdminUsername
+          ADMIN_PASSWORD_HASH: !Ref AdminPasswordHash
 
   HttpApi:
     Type: AWS::ApiGatewayV2::Api
@@ -256,6 +262,15 @@ Resources:
     Properties:
       ApiId: !Ref HttpApi
       RouteKey: GET /api/event
+      AuthorizationType: NONE
+      Target: !Sub 'integrations/${ApiIntegration}'
+
+  # Organiser routes: no Cognito token; the Lambda checks its own signed organiser token.
+  AdminRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: 'ANY /api/admin/{proxy+}'
       AuthorizationType: NONE
       Target: !Sub 'integrations/${ApiIntegration}'
 

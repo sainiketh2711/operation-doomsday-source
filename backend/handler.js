@@ -3,33 +3,30 @@
 const { createApi } = require('./app');
 const { dynamoStore } = require('./store-dynamo');
 
-const api = createApi(dynamoStore(process.env.TABLE_NAME));
-const adminEmails = () => (process.env.ADMIN_EMAILS || '')
-  .split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+const api = createApi(dynamoStore(process.env.TABLE_NAME), {
+  adminUser: process.env.ADMIN_USERNAME,
+  adminPasswordHash: process.env.ADMIN_PASSWORD_HASH
+});
 
 exports.handler = async event => {
+  // Students: API Gateway has already verified their Cognito token. Organisers: a signed token checked inside app.js.
   const claims = event.requestContext?.authorizer?.jwt?.claims || null;
-  let user = null;
-  if (claims && claims.sub) {
-    const email = String(claims.email || '').toLowerCase();
-    const verified = claims.email_verified === true || claims.email_verified === 'true';
-    user = {
-      sub: claims.sub, email, name: claims.name || '',
-      isAdmin: verified && adminEmails().includes(email)
-    };
-  }
+  const user = claims && claims.sub
+    ? { sub: claims.sub, email: String(claims.email || '').toLowerCase(), name: claims.name || '', isAdmin: false }
+    : null;
+  const authz = event.headers?.authorization || '';
   let body = {};
   if (event.body) {
     try {
       const raw = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
       body = JSON.parse(raw);
-    } catch { /* ignore: handlers validate what they need */ }
+    } catch { /* handlers validate what they need */ }
   }
   const res = await api.handle({
     method: event.requestContext.http.method,
     path: event.rawPath.replace(/\/+$/, '') || '/',
     query: event.queryStringParameters || {},
-    body, user
+    body, user, bearer: authz.replace(/^Bearer\s+/i, '')
   });
   return {
     statusCode: res.status,

@@ -18,7 +18,7 @@ The payment happens on the university's RUAS portal. That portal does not send a
 
 ## Control room (`/admin.html`)
 
-Organisers sign in with an email listed in `ADMIN_EMAILS`. It shows every team with member names, emails and phone numbers, who the payers are and each payment's status. It has search and filters, a review queue for claimed payments, the RUAS CSV matcher, editing and deleting of teams, event date/venue/registration open-closed settings, and **Download Excel** (sheets: Teams, Members, Payments).
+Organisers sign in with one shared **username and password** (username `Doomsday`; the password is set when you deploy and is never stored in git). Five wrong attempts lock the login for 15 minutes. It shows every team with member names, emails and phone numbers, who the payers are and each payment's status. It has search and filters, a review queue for claimed payments, the RUAS CSV matcher, editing and deleting of teams, event date/venue/registration open-closed settings, and **Download Excel** (sheets: Teams, Members, Payments).
 
 Teams that registered on the old site are imported as-is (see "Importing old registrations").
 
@@ -28,21 +28,22 @@ Teams that registered on the old site are imported as-is (see "Importing old reg
 node dev/server.js              # http://localhost:5500
 ```
 
-Sign-in is a fake "dev sign-in" locally. `admin@dev.test` is the organiser (override with `DEV_ADMIN_EMAILS=a@x.com`). Local data is saved in `dev/data.json` (git-ignored). To load the old teams locally: `node backend/seed-legacy.js --local`.
+Student sign-in is a fake "dev sign-in" locally. The local control-room login is `Doomsday` / `dev-password` (change it with `DEV_ADMIN_PASSWORD=...`). Local data is saved in `dev/data.json` (git-ignored). To load the old teams locally: `node backend/seed-legacy.js --local`.
 
 ## Deploy to AWS
 
 Architecture: CloudFront + S3 (site) → `/api/*` → API Gateway (JWT-checked against Cognito) → Lambda → DynamoDB (point-in-time recovery on). Everything is one CloudFormation stack in `infra/template.yaml`. Default region is Sydney (`ap-southeast-2`).
 
 ```bash
-ADMIN_EMAILS="organiser1@gmail.com,organiser2@gmail.com" ./infra/deploy.sh
+ADMIN_PASSWORD='choose-the-organiser-password' ./infra/deploy.sh
 ```
 
 To enable **Continue with Google**, create a Google OAuth client (type "Web application"), add the redirect URI the script prints at the end (`https://<cognito-domain>/oauth2/idpresponse`), then deploy with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set. Without them, people sign in with email + a verification code.
 
 Notes:
 - Cognito's built-in email sender is limited to about 50 emails/day. If many students will sign up with email, switch the user pool to Amazon SES; Google sign-in sends no email.
-- Only emails in `ADMIN_EMAILS` (and verified) get organiser access.
+- To change the organiser password, run the deploy again with a new `ADMIN_PASSWORD` (everyone is logged out).
+- Anyone with the password can approve payments, so share it only with organisers.
 
 ## Importing old registrations
 

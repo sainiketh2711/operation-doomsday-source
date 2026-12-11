@@ -5,7 +5,7 @@ const path = require('path');
 const { HttpError } = require('./app');
 
 function fileStore(file) {
-  let db = { settings: {}, teams: {}, users: {}, invites: {} };
+  let db = { settings: {}, teams: {}, users: {}, invites: {}, kv: {} };
   if (file && fs.existsSync(file)) db = JSON.parse(fs.readFileSync(file, 'utf8'));
   const save = () => {
     if (!file) return;
@@ -19,6 +19,8 @@ function fileStore(file) {
   };
 
   return {
+    async getKV(k) { return db.kv && db.kv[k] ? copy(db.kv[k]) : null; },
+    async putKV(k, v) { db.kv = db.kv || {}; db.kv[k] = copy(v); save(); },
     async getSettings() { return copy(db.settings); },
     async putSettings(s) { db.settings = copy(s); save(); },
     async getTeam(id) { return load(id); },
