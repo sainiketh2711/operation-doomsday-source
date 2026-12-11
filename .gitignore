@@ -8,3 +8,10 @@ node_modules/
 dist/
 *.pem
 *.key
+
+# participant data and local dev data must never be committed (public repo)
+seed/
+dev/data.json
+build/
+cdk.out/
+.DS_Store

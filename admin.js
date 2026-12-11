@@ -1,0 +1,299 @@
+(() => {
+  const view = document.getElementById('view');
+  const modal = document.getElementById('modal'), modalBody = document.getElementById('modalBody');
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const api = odAuth.api;
+  let data = null;                    // { teams, event, fee }
+  const filters = { q: '', status: 'all' };
+  let csvSuggestions = [];            // [{teamId, memberId, who, team, hit}]
+
+  const STATUS = { FORMING: ['Forming', ''], AWAITING_PAYMENT: ['Awaiting payment', 'wait'], PAYMENT_REVIEW: ['Needs review', 'wait'], CONFIRMED: ['Confirmed', 'ok'] };
+  const PAY = { NONE: ['Not paid', ''], CLAIMED: ['Claimed', 'wait'], VERIFIED: ['Verified', 'ok'], REJECTED: ['Rejected', 'bad'] };
+  const ist = iso => iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true }) : '';
+  const istFull = iso => iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const norm = s => String(s || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+
+  function toast(msg, bad) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.className = 'msg ' + (bad ? 'err' : 'ok'); t.style.display = 'block';
+    clearTimeout(toast.id); toast.id = setTimeout(() => t.style.display = 'none', 3200);
+  }
+
+  // ---------- data ----------
+  async function load() {
+    data = await api('/api/admin/teams');
+    render();
+  }
+  const upsert = team => { const i = data.teams.findIndex(t => t.teamId === team.teamId); if (i >= 0) data.teams[i] = team; render(); };
+
+  async function payment(teamId, memberId, action) {
+    try { const r = await api('/api/admin/payment', { method: 'POST', body: { teamId, memberId, action } }); upsert(r.team);
+      toast({ approve: 'Payment approved', reject: 'Payment rejected', undo: 'Payment reset' }[action]); }
+    catch (e) { toast(e.message, true); }
+  }
+
+  // ---------- derived ----------
+  function stats() {
+    const T = data.teams, members = T.flatMap(t => t.members);
+    const payers = members.filter(m => m.isPayer);
+    return {
+      teams: T.length, confirmed: T.filter(t => t.status === 'CONFIRMED').length,
+      review: payers.filter(m => m.payStatus === 'CLAIMED').length,
+      people: members.length, verified: payers.filter(m => m.payStatus === 'VERIFIED').length
+    };
+  }
+  function visible() {
+    const q = norm(filters.q);
+    return data.teams.filter(t => (filters.status === 'all' || t.status === filters.status) &&
+      (!q || [t.teamId, t.teamName, t.college, ...t.members.flatMap(m => [m.name, m.email, m.phone])].some(x => norm(x).includes(q))));
+  }
+
+  // ---------- rendering ----------
+  function payCell(t, m) {
+    const [l, c] = PAY[m.payStatus] || PAY.NONE;
+    return `<div class="pm"><span class="who2">${esc(m.name)}</span><span class="chip ${c}">${l}</span>
+      ${m.payRef ? `<span class="hint" title="Reference given by the payer">ref: ${esc(m.payRef)}</span>` : ''}
+      ${m.payStatus !== 'VERIFIED' ? `<button class="btn sm" data-pay="approve" data-t="${esc(t.teamId)}" data-m="${esc(m.memberId)}" type="button">Approve</button>` : ''}
+      ${m.payStatus === 'CLAIMED' ? `<button class="btn danger sm" data-pay="reject" data-t="${esc(t.teamId)}" data-m="${esc(m.memberId)}" type="button">Reject</button>` : ''}
+      ${m.payStatus === 'VERIFIED' || m.payStatus === 'REJECTED' ? `<button class="btn ghost sm" data-pay="undo" data-t="${esc(t.teamId)}" data-m="${esc(m.memberId)}" type="button">Undo</button>` : ''}</div>`;
+  }
+
+  function render() {
+    document.getElementById('who').hidden = false;
+    const s = stats(), rows = visible();
+    const queue = data.teams.flatMap(t => t.members.filter(m => m.isPayer && m.payStatus === 'CLAIMED').map(m => ({ t, m })));
+    view.innerHTML = `
+      <div class="row between" style="margin-bottom:14px">
+        <div><p class="eyebrow">ORGANISER</p><h1 style="margin:6px 0 0">Control room</h1></div>
+        <div class="row">
+          <span class="chip ${data.event.registrationStatus === 'open' ? 'ok' : 'bad'}">Registration ${esc(data.event.registrationStatus)}</span>
+          <button class="btn ghost sm" id="settingsBtn" type="button">Event settings</button>
+          <button class="btn sm" id="exportBtn" type="button">Download Excel ↓</button>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><b>${s.teams}</b><span>Teams</span></div>
+        <div class="stat"><b>${s.confirmed}</b><span>Confirmed</span></div>
+        <div class="stat"><b style="color:${s.review ? 'var(--warn)' : 'var(--lime)'}">${s.review}</b><span>Payments to review</span></div>
+        <div class="stat"><b>${s.verified}</b><span>Payments verified</span></div>
+        <div class="stat"><b>₹${s.verified * data.fee}</b><span>Verified total</span></div>
+        <div class="stat"><b>${s.people}</b><span>People in teams</span></div>
+      </div>
+
+      ${queue.length ? `<div class="card glow"><h2>Payments to review (${queue.length})</h2>
+        <p class="muted small" style="margin-top:0">These payers say they've paid. Check the RUAS payment list or transaction history, then approve.</p>
+        <div class="scroll"><table class="tbl"><tbody>${queue.map(({ t, m }) => `<tr>
+          <td><b>${esc(m.name)}</b><br><span class="hint">${esc(m.email)} ${esc(m.phone)}</span></td>
+          <td>${esc(t.teamName)}<br><span class="hint">${esc(t.teamId)}</span></td>
+          <td>${m.payRef ? `ref: ${esc(m.payRef)}` : '<span class="hint">no reference</span>'}<br><span class="hint">${ist(m.claimedAt)}</span></td>
+          <td style="white-space:nowrap"><button class="btn sm" data-pay="approve" data-t="${esc(t.teamId)}" data-m="${esc(m.memberId)}" type="button">Approve</button>
+            <button class="btn danger sm" data-pay="reject" data-t="${esc(t.teamId)}" data-m="${esc(m.memberId)}" type="button">Reject</button></td></tr>`).join('')}</tbody></table></div></div>` : ''}
+
+      <div class="card">
+        <div class="toolbar">
+          <input class="grow" id="q" type="search" placeholder="Search team, name, email, phone or ID" value="${esc(filters.q)}">
+          <select id="statusFilter">
+            ${[['all', 'All statuses'], ['FORMING', 'Forming'], ['AWAITING_PAYMENT', 'Awaiting payment'], ['PAYMENT_REVIEW', 'Needs review'], ['CONFIRMED', 'Confirmed']]
+              .map(([v, l]) => `<option value="${v}" ${filters.status === v ? 'selected' : ''}>${l}</option>`).join('')}
+          </select>
+          <button class="btn ghost sm" id="refreshBtn" type="button">Refresh</button>
+          <button class="btn ghost sm" id="csvBtn" type="button">Match RUAS CSV</button>
+          <input id="csvFile" type="file" accept=".csv,text/csv" hidden>
+        </div>
+        <div class="scroll"><table class="tbl">
+          <thead><tr><th>Team</th><th>College</th><th>Members</th><th>Payers (₹${data.fee} each)</th><th>Status</th><th>Created (IST)</th><th></th></tr></thead>
+          <tbody>${rows.map(t => {
+            const [sl, sc] = STATUS[t.status] || ['', ''];
+            const payers = t.members.filter(m => m.isPayer);
+            return `<tr>
+              <td><span class="tid">${esc(t.teamId)}</span><br>${esc(t.teamName)}${t.source === 'legacy' ? '<br><span class="chip">Old site</span>' : ''}</td>
+              <td>${esc(t.college)}</td>
+              <td><div class="mini">${t.members.map(m => `<div>${esc(m.name)}${m.isLeader ? ' <span class="chip ok">Leader</span>' : ''}${m.email ? `<br><span class="hint">${esc(m.email)}${m.phone ? ' · ' + esc(m.phone) : ''}</span>` : ''}</div>`).join('')}</div>
+                <span class="chip" style="margin-top:6px">${t.members.length}/4 members</span></td>
+              <td><div class="mini">${payers.length ? payers.map(m => payCell(t, m)).join('') : '<span class="hint">Not chosen yet</span>'}</div></td>
+              <td><span class="chip ${sc}">${sl}</span></td>
+              <td class="small muted">${ist(t.createdAt)}</td>
+              <td><button class="btn ghost sm" data-edit="${esc(t.teamId)}" type="button">Edit</button></td></tr>`;
+          }).join('') || '<tr><td colspan="7" class="muted" style="text-align:center;padding:30px">No teams match.</td></tr>'}</tbody>
+        </table></div>
+        <p class="hint" style="margin-bottom:0">${rows.length} of ${data.teams.length} teams shown.</p>
+      </div>
+      <div id="csvOut"></div>`;
+    wire(); renderCsv();
+  }
+
+  function wire() {
+    view.querySelectorAll('[data-pay]').forEach(b => b.addEventListener('click', () => payment(b.dataset.t, b.dataset.m, b.dataset.pay)));
+    view.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openEdit(b.dataset.edit)));
+    const q = document.getElementById('q');
+    q.addEventListener('input', () => { filters.q = q.value; const p = q.selectionStart; render(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(p, p); });
+    document.getElementById('statusFilter').addEventListener('change', e => { filters.status = e.target.value; render(); });
+    document.getElementById('refreshBtn').addEventListener('click', () => load().then(() => toast('Refreshed')).catch(e => toast(e.message, true)));
+    document.getElementById('exportBtn').addEventListener('click', exportExcel);
+    document.getElementById('settingsBtn').addEventListener('click', openSettings);
+    const file = document.getElementById('csvFile');
+    document.getElementById('csvBtn').addEventListener('click', () => file.click());
+    file.addEventListener('change', () => file.files[0] && file.files[0].text().then(matchCsv));
+  }
+
+  // ---------- Excel export ----------
+  function exportExcel() {
+    const T = data.teams;
+    const teams = [['Team ID', 'Team name', 'College', 'Status', 'Members', 'Leader', 'Leader email', 'Leader phone', 'Payer 1', 'Payer 1 status', 'Payer 2', 'Payer 2 status', 'Verified payments', 'Verified amount (₹)', 'Invite code', 'Source', 'Created (IST)']];
+    const members = [['Team ID', 'Team name', 'College', 'Member', 'Email', 'Phone', 'Role', 'Pays ₹' + data.fee, 'Payment status', 'Payment reference', 'Claimed (IST)', 'Verified (IST)', 'Verified by']];
+    const payments = [['Team ID', 'Team name', 'Payer', 'Email', 'Phone', 'Amount (₹)', 'Status', 'Reference', 'Claimed (IST)', 'Verified (IST)', 'Verified by']];
+    for (const t of T) {
+      const L = t.members.find(m => m.isLeader) || {}, P = t.members.filter(m => m.isPayer);
+      const ver = P.filter(m => m.payStatus === 'VERIFIED').length;
+      teams.push([t.teamId, t.teamName, t.college, (STATUS[t.status] || [t.status])[0], t.members.length, L.name || '', L.email || '', L.phone || '',
+        P[0]?.name || '', P[0] ? (PAY[P[0].payStatus] || [''])[0] : '', P[1]?.name || '', P[1] ? (PAY[P[1].payStatus] || [''])[0] : '',
+        ver, ver * data.fee, t.inviteCode, t.source === 'legacy' ? 'Old site' : 'New portal', istFull(t.createdAt)]);
+      for (const m of t.members) {
+        members.push([t.teamId, t.teamName, t.college, m.name, m.email, m.phone, m.isLeader ? 'Leader' : 'Member', m.isPayer ? 'Yes' : 'No',
+          m.isPayer ? (PAY[m.payStatus] || [''])[0] : '', m.payRef, istFull(m.claimedAt), istFull(m.verifiedAt), m.verifiedBy]);
+        if (m.isPayer) payments.push([t.teamId, t.teamName, m.name, m.email, m.phone, data.fee, (PAY[m.payStatus] || [''])[0], m.payRef, istFull(m.claimedAt), istFull(m.verifiedAt), m.verifiedBy]);
+      }
+    }
+    const blob = makeXlsx([{ name: 'Teams', rows: teams }, { name: 'Members', rows: members }, { name: 'Payments', rows: payments }]);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `operation-doomsday-teams-${new Date().toISOString().slice(0, 10)}.xlsx`;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Excel downloaded');
+  }
+
+  // ---------- CSV matcher (suggestions only; the organiser still clicks Approve) ----------
+  function parseCsv(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+      else if (c !== '\r') cell += c;
+    }
+    row.push(cell); rows.push(row);
+    return rows;
+  }
+  function matchCsv(text) {
+    const rows = parseCsv(text);
+    const cells = new Map();
+    rows.forEach((r, ri) => r.forEach(c => { const k = norm(c); if (k) { (cells.get(k) || cells.set(k, []).get(k)).push(ri + 1); } }));
+    csvSuggestions = [];
+    for (const t of data.teams) for (const m of t.members) {
+      if (!m.isPayer || m.payStatus === 'VERIFIED') continue;
+      const hit = cells.get(norm(m.name));
+      if (hit) csvSuggestions.push({ teamId: t.teamId, memberId: m.memberId, who: m.name, team: t.teamName, rows: hit });
+    }
+    renderCsv(true);
+  }
+  function renderCsv(scroll) {
+    const out = document.getElementById('csvOut');
+    if (!out) return;
+    if (!csvSuggestions.length && !scroll) { out.innerHTML = ''; return; }
+    csvSuggestions = csvSuggestions.filter(s => data.teams.find(t => t.teamId === s.teamId)?.members.find(m => m.memberId === s.memberId)?.payStatus !== 'VERIFIED');
+    out.innerHTML = `<div class="card"><h2>RUAS list matches</h2>
+      <p class="muted small" style="margin-top:0">Exact name matches between the CSV and unverified payers. These are only suggestions: check the amount and date in the official record before approving. Two people with the same name need a manual check.</p>
+      ${csvSuggestions.length ? `<table class="tbl"><tbody>${csvSuggestions.map(s => `<tr><td><b>${esc(s.who)}</b></td><td>${esc(s.team)} <span class="hint">${esc(s.teamId)}</span></td><td class="hint">CSV row${s.rows.length > 1 ? 's' : ''} ${s.rows.join(', ')}${s.rows.length > 1 ? ' (name appears more than once)' : ''}</td>
+        <td><button class="btn sm" data-pay="approve" data-t="${esc(s.teamId)}" data-m="${esc(s.memberId)}" type="button">Approve</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">No unverified payer names were found in that file.</div>'}</div>`;
+    out.querySelectorAll('[data-pay]').forEach(b => b.addEventListener('click', () => payment(b.dataset.t, b.dataset.m, b.dataset.pay)));
+    if (scroll) out.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // ---------- modals ----------
+  const openModal = html => { modalBody.innerHTML = html; modal.hidden = false; };
+  const closeModal = () => { modal.hidden = true; modalBody.innerHTML = ''; };
+  modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+  function openSettings() {
+    const e = data.event;
+    openModal(`<h2>Event settings</h2>
+      <form id="sf" class="stack">
+        <label>Event date<input name="eventDate" value="${esc(e.eventDate)}" placeholder="e.g. 20 December 2026, 10:00 AM"></label>
+        <label>Venue<input name="venue" value="${esc(e.venue)}" placeholder="Venue"></label>
+        <label>Team registration<select name="registrationStatus">${['open', 'paused', 'closed'].map(v => `<option ${e.registrationStatus === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <div id="sErr"></div>
+        <div class="row"><button class="btn" type="submit">Save</button><button class="btn ghost" id="cx" type="button">Cancel</button></div>
+      </form>`);
+    document.getElementById('cx').onclick = closeModal;
+    document.getElementById('sf').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      try { data.event = await api('/api/admin/settings', { method: 'POST', body: Object.fromEntries(new FormData(ev.target)) }); closeModal(); render(); toast('Settings saved'); }
+      catch (x) { document.getElementById('sErr').innerHTML = `<div class="msg err">${esc(x.message)}</div>`; }
+    });
+  }
+
+  function openEdit(teamId) {
+    const t = data.teams.find(x => x.teamId === teamId);
+    openModal(`<h2>${esc(t.teamId)} · edit</h2>
+      <form id="ef" class="stack">
+        <div class="grid2"><label>Team name<input name="teamName" value="${esc(t.teamName)}" required></label>
+        <label>College<input name="college" value="${esc(t.college)}" required></label></div>
+        <h3 style="margin-top:6px">Members</h3>
+        ${t.members.map(m => `<div class="card" style="margin:0;padding:14px"><div class="grid2">
+          <label>Name<input data-f="name" data-id="${esc(m.memberId)}" value="${esc(m.name)}"></label>
+          <label>Email<input data-f="email" data-id="${esc(m.memberId)}" value="${esc(m.email)}" type="email"></label>
+          <label>Phone<input data-f="phone" data-id="${esc(m.memberId)}" value="${esc(m.phone)}"></label>
+          <label class="pickpay" style="align-self:end;padding-bottom:12px"><input type="checkbox" data-payer="${esc(m.memberId)}" ${m.isPayer ? 'checked' : ''}> Pays ₹${data.fee}</label></div></div>`).join('')}
+        <p class="hint" style="margin:0">Changing who pays resets the payment status of the people swapped. Tick exactly two payers.</p>
+        <div id="eErr"></div>
+        <div class="row between"><div class="row"><button class="btn" type="submit">Save changes</button><button class="btn ghost" id="cx" type="button">Cancel</button></div>
+          <button class="btn danger sm" id="del" type="button">Delete team</button></div>
+      </form>`);
+    document.getElementById('cx').onclick = closeModal;
+    const err = m => document.getElementById('eErr').innerHTML = `<div class="msg err">${esc(m)}</div>`;
+    document.getElementById('ef').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const f = new FormData(ev.target);
+      const members = t.members.map(m => ({ memberId: m.memberId,
+        name: modalBody.querySelector(`[data-f=name][data-id="${CSS.escape(m.memberId)}"]`).value,
+        email: modalBody.querySelector(`[data-f=email][data-id="${CSS.escape(m.memberId)}"]`).value,
+        phone: modalBody.querySelector(`[data-f=phone][data-id="${CSS.escape(m.memberId)}"]`).value }));
+      const chosen = [...modalBody.querySelectorAll('[data-payer]')].filter(b => b.checked).map(b => b.dataset.payer);
+      const before = t.members.filter(m => m.isPayer).map(m => m.memberId).sort().join();
+      try {
+        let r = await api('/api/admin/team-edit', { method: 'POST', body: { teamId, teamName: f.get('teamName'), college: f.get('college'), members } });
+        if (chosen.slice().sort().join() !== before) {
+          if (chosen.length !== 2) return err('Tick exactly two payers.');
+          r = await api('/api/admin/payers', { method: 'POST', body: { teamId, memberIds: chosen } });
+        }
+        closeModal(); await load(); toast('Saved');
+      } catch (x) { err(x.message); }
+    });
+    document.getElementById('del').addEventListener('click', async () => {
+      if (!confirm(`Delete team "${t.teamName}" (${t.teamId}) and all its member records? This cannot be undone.`)) return;
+      try { await api('/api/admin/team-delete', { method: 'POST', body: { teamId } }); closeModal(); await load(); toast('Team deleted'); }
+      catch (x) { err(x.message); }
+    });
+  }
+
+  // ---------- boot ----------
+  function signIn(note) {
+    document.getElementById('who').hidden = true;
+    view.innerHTML = `<section class="card glow stack" style="max-width:480px;margin:40px auto">
+      <p class="eyebrow">ORGANISERS ONLY</p><h1 style="font-size:50px">Control room</h1>
+      ${note ? `<div class="msg err">${esc(note)}</div>` : ''}
+      <button class="btn" id="go" type="button">Sign in</button></section>`;
+    document.getElementById('go').addEventListener('click', () => odAuth.login(odAuth.hasGoogle ? 'Google' : undefined));
+  }
+  document.getElementById('signOut').addEventListener('click', () => odAuth.logout());
+
+  (async () => {
+    let note = '';
+    try { await odAuth.init(); } catch (e) { note = e.message; }
+    if (!(await odAuth.token())) return signIn(note);
+    try {
+      const u = odAuth.user(); document.getElementById('whoEmail').textContent = u ? u.email : '';
+      await load();
+      setInterval(() => { if (!document.hidden && modal.hidden && !/^(INPUT|SELECT)$/.test(document.activeElement?.tagName || '')) load().catch(() => {}); }, 30000);
+    } catch (e) {
+      if (e.status === 401) return signIn();
+      document.getElementById('who').hidden = false;
+      document.getElementById('whoEmail').textContent = (odAuth.user() || {}).email || '';
+      view.innerHTML = `<div class="card"><h2>${e.status === 403 ? 'Not an organiser account' : 'Could not load'}</h2>
+        <p class="muted">${esc(e.message)}${e.status === 403 ? ' Sign in with an organiser account, or ask Rohit to add your email.' : ''}</p></div>`;
+    }
+  })();
+})();

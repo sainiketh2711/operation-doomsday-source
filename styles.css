@@ -146,3 +146,10 @@ body.intro-lock{overflow:hidden}.preloader{--intro-bg:#030504;--intro-accent:#b7
 .guest-wanda{opacity:.42!important}.guest-spider{opacity:.36!important}.guest-deadpool{opacity:.4!important}
 @media(max-width:700px){.character-guest{opacity:.28!important}.guest-wanda{opacity:.28!important}.guest-spider{opacity:.25!important}.guest-deadpool{opacity:.28!important}}
 @media(prefers-reduced-motion:reduce){.character-guest img{animation:none!important}}
+
+/* team portal call-to-action card (replaces the old registration form) */
+.steps-list{list-style:none;counter-reset:s;margin:0 0 22px;padding:0;display:grid;gap:12px}
+.steps-list li{counter-increment:s;display:flex;gap:14px;align-items:flex-start;line-height:1.5;color:#c9d2c4}
+.steps-list li:before{content:counter(s);flex:0 0 28px;height:28px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font:800 13px var(--body);color:var(--green)}
+.steps-list li b{color:var(--text)}
+#portalCta,.status-form .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:10px}

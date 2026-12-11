@@ -18,7 +18,7 @@
     const canRegister = status === 'open';
     if (submit) { submit.disabled = !canRegister; submit.dataset.registrationClosed = canRegister ? 'false' : 'true'; }
     if (form) form.querySelectorAll('input, textarea, button').forEach(el => { if (el.id !== 'submitBtn' && el.type !== 'button') el.disabled = !canRegister; });
-    if (notice) notice.textContent = status === 'open' ? 'TEAM REGISTRATION IS OPEN. Save your team details below, then every member must register individually through RUAS.' : status === 'paused' ? 'REGISTRATION IS TEMPORARILY PAUSED. Please check again shortly.' : 'REGISTRATION IS CLOSED. Follow the event announcements for updates.';
+    if (notice) notice.textContent = status === 'open' ? 'TEAM REGISTRATION IS OPEN. Sign in, create your team room and invite your teammates. Every member must also register individually through RUAS.' : status === 'paused' ? 'REGISTRATION IS TEMPORARILY PAUSED. Please check again shortly.' : 'REGISTRATION IS CLOSED. Follow the event announcements for updates.';
   }
   if (!api) { apply({registrationStatus:'closed'}); if (notice) notice.textContent = 'The organiser is configuring the live registration service. Registration is not accepting entries yet.'; return; }
   fetch(api + '/api/event', {cache:'no-store'}).then(r => { if (!r.ok) throw new Error('Event settings unavailable'); return r.json(); }).then(apply).catch(() => { apply({registrationStatus:'closed'}); if (notice) notice.textContent = 'Live event information is temporarily unavailable. Please try again later.'; });

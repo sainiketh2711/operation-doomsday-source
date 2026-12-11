@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dev sign-in</title><link rel="stylesheet" href="app.css"></head>
+<body class="app"><main class="shell narrow">
+  <p class="eyebrow">LOCAL DEV ONLY</p><h1>Dev sign-in</h1>
+  <p class="muted">This fake sign-in only exists when running <code>node dev/server.js</code>. On AWS, people sign in with Google or email through Cognito.</p>
+  <form id="f" class="card stack">
+    <label>Email<input name="email" type="email" required placeholder="you@example.com"></label>
+    <label>Name<input name="name" required placeholder="Your name"></label>
+    <button class="btn" type="submit">Sign in</button>
+  </form>
+</main>
+<script src="auth-config.js"></script><script src="auth.js"></script>
+<script>
+  document.getElementById('f').addEventListener('submit', e => {
+    e.preventDefault(); const d = new FormData(e.target);
+    odAuth._devSet({ email: d.get('email').trim(), name: d.get('name').trim() });
+    const next = new URLSearchParams(location.search).get('next') || 'portal.html';
+    location.href = next.startsWith('/') ? next : 'portal.html';
+  });
+</script></body></html>

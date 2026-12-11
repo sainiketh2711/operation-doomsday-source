@@ -97,7 +97,7 @@
       <a href="#intel">THE MISSION</a>
       <a href="#rounds">ROUNDS</a>
       <a href="#heroes">THE UNIVERSE</a>
-      <a href="#team-status">CHECK STATUS</a>
+      <a href="portal.html">MY TEAM</a>
       <a href="#faq">FAQ</a>
       <a href="#contact">CONTACT</a>
       <a class="nav-cta" href="#register">SECURE YOUR SPOT <span>↗</span></a>
@@ -551,111 +551,26 @@
           </div>
         </div>
 
-        <form class="register-form reveal" id="registrationForm" novalidate>
+        <div class="register-form reveal" id="registrationSteps">
           <div class="form-top">
             <span>TEAM REGISTRATION</span>
-            <span>FORM / 001</span>
+            <span>SIGN IN / 001</span>
           </div>
 
-          <p class="field-hint full">
-            Create your team entry here first. Each member must also complete the official RUAS registration. Team size: 3–4. Only two members pay ₹25 each (₹50 per team).
+          <ol class="steps-list">
+            <li><span><b>Sign in</b> with Google or your email.</span></li>
+            <li><span><b>Create your team room</b> and get a team code and link.</span></li>
+            <li><span><b>Share the link</b> with your teammates (3–4 members in total).</span></li>
+            <li><span><b>The leader picks the two payers.</b> Each pays ₹25 on the official RUAS portal.</span></li>
+            <li><span><b>Organisers verify</b> the payments and your team shows as CONFIRMED.</span></li>
+          </ol>
+
+          <a class="btn btn-primary submit-btn" href="portal.html" id="portalCta">SIGN IN &amp; CREATE YOUR TEAM <span>↗</span></a>
+
+          <p class="form-foot">
+            Already have a team code? Open the link your leader shared, or sign in and choose "Join with a code". Every member must also register individually on the official RUAS portal.
           </p>
-
-          <div class="form-progress"><i id="formProgress"></i></div>
-
-          <div class="field-grid">
-            <label class="field full">
-              <span>TEAM NAME <b>*</b></span>
-              <input name="teamName" required maxlength="60" placeholder="Give your squad a name" autocomplete="organization">
-            </label>
-
-            <label class="field">
-              <span>COLLEGE / INSTITUTION <b>*</b></span>
-              <input name="college" required maxlength="120" placeholder="Your college name">
-            </label>
-
-            <label class="field">
-              <span>TEAM LEADER NAME <b>*</b></span>
-              <input name="leaderName" required maxlength="80" placeholder="Full name" autocomplete="name">
-            </label>
-            <label class="field">
-              <span>EMAIL ADDRESS <b>*</b></span>
-              <input name="email" type="email" required maxlength="120" placeholder="you@example.com" autocomplete="email">
-            </label>
-
-            <label class="field">
-              <span>PHONE NUMBER <b>*</b></span>
-              <input name="phone" type="tel" required maxlength="16" placeholder="10-digit mobile number" autocomplete="tel">
-            </label>
-
-            <div class="field full members-field">
-              <div class="member-heading">
-                <span>TEAM MEMBERS</span>
-                <button type="button" id="addMember" class="add-member">+ ADD MEMBER</button>
-              </div>
-
-              <p class="field-hint">
-                Enter all 3–4 members, including the team leader. Tick exactly two members who will pay ₹25 each.
-              </p>
-
-              <div id="memberList">
-                <div class="member-row">
-                  <span class="member-index">01</span>
-                  <input name="members[]" required maxlength="80" placeholder="Participant 1 full name">
-                  <label class="payer-choice">
-                    <input type="checkbox" name="payers[]">
-                    <span>PAY ₹25</span>
-                  </label>
-                  <button type="button" class="remove-member" aria-label="Remove participant" disabled>×</button>
-                </div>
-
-                <div class="member-row">
-                  <span class="member-index">02</span>
-                  <input name="members[]" required maxlength="80" placeholder="Participant 2 full name">
-                  <label class="payer-choice">
-                    <input type="checkbox" name="payers[]">
-                    <span>PAY ₹25</span>
-                  </label>
-                  <button type="button" class="remove-member" aria-label="Remove participant" disabled>×</button>
-                </div>
-
-                <div class="member-row">
-                  <span class="member-index">03</span>
-                  <input name="members[]" required maxlength="80" placeholder="Participant 3 full name">
-                  <label class="payer-choice">
-                    <input type="checkbox" name="payers[]">
-                    <span>PAY ₹25</span>
-                  </label>
-                  <button type="button" class="remove-member" aria-label="Remove participant" disabled>×</button>
-                </div>
-              </div>
-
-              <p class="field-hint" id="payerCount">0 of 2 paying members selected</p>
-            </div>
-
-            <label class="field full">
-              <span>ANYTHING WE SHOULD KNOW? <small>OPTIONAL</small></span>
-              <textarea name="notes" rows="3" maxlength="500" placeholder="Accessibility needs or a note for the organisers..."></textarea>
-            </label>
-
-            <label class="consent full">
-              <input type="checkbox" name="consent" required>
-              <span>
-                I confirm that the details provided are accurate and agree to be contacted by the event organisers regarding this registration. <b>*</b>
-              </span>
-            </label>
-
-            <div class="form-error full" id="formError" role="alert"></div>
-
-            <button class="btn btn-primary submit-btn full" type="submit" id="submitBtn">
-              SAVE TEAM ENTRY <span>↗</span>
-            </button>
-
-            <p class="form-foot full">
-              This form records your team details only. It does not collect payment or replace the official RUAS registration. Each member must register individually on RUAS.
-            </p>
-          </div>
-        </form>
+        </div>
       </div>
     </section>
 
@@ -676,32 +591,14 @@
           <p class="eyebrow reveal">TEAM VERIFICATION TERMINAL</p>
           <h2 class="section-title reveal">TRACK YOUR<br><em>STATUS.</em></h2>
           <p class="body-copy reveal">
-            Enter the team reference and the private tracking code shown once after submission. Your team name and the two nominated payer verification states will appear here.
+            Sign in to open your team room and see your live team and payment status.
           </p>
         </div>
 
-        <form class="status-form reveal" id="statusForm">
-          <label class="field">
-            <span>TEAM REFERENCE</span>
-            <input name="registrationId" required maxlength="11" placeholder="OD-XXXXXXXX" autocomplete="off">
-          </label>
-
-          <label class="field">
-            <span>PRIVATE TRACKING CODE</span>
-            <input name="trackingCode" required minlength="18" maxlength="18" placeholder="18-character code" autocomplete="off" spellcheck="false">
-          </label>
-
-          <button class="btn btn-primary" type="submit" id="statusSubmit">
-            CHECK TEAM STATUS <span>↗</span>
-          </button>
-
-          <p class="status-message" id="statusMessage" role="status" aria-live="polite"></p>
-          <div class="status-result" id="statusResult" aria-live="polite"></div>
-
-          <p class="field-hint">
-            Keep your tracking code private. The team reference alone cannot reveal your registration status.
-          </p>
-        </form>
+        <div class="status-form reveal">
+          <p class="body-copy">Your team room shows who has joined, who the two payers are, and whether each payment is verified. It updates automatically.</p>
+          <a class="btn btn-primary" href="portal.html">OPEN YOUR TEAM ROOM <span>↗</span></a>
+        </div>
       </div>
     </section>
 
@@ -740,7 +637,7 @@
 
           <details class="faq-item reveal">
             <summary>How do we check our team status? <span>+</span></summary>
-            <p>Use the Track Your Status section with both your team reference and private tracking code. The private code is shown once after submission, so save it safely.</p>
+            <p>Sign in at the Team Portal and open your team room. It shows your team members and whether each of the two nominated payments is pending, under review or verified.</p>
           </details>
 
           <details class="faq-item reveal">

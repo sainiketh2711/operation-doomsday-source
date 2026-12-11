@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#050806">
+<title>Team Portal — Operation Doomsday</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="app">
+<div class="shell">
+  <nav class="topnav">
+    <a class="brandlink" href="index.html">OPERATION DOOMSDAY <small>TEAM PORTAL</small></a>
+    <div class="who" id="who" hidden>
+      <span id="whoEmail"></span>
+      <button class="btn ghost sm" id="signOut" type="button">Sign out</button>
+    </div>
+  </nav>
+  <main id="view" aria-live="polite"><p class="muted">Loading…</p></main>
+</div>
+<div id="toast" class="msg ok" style="position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:none;z-index:60"></div>
+<script src="auth-config.js"></script>
+<script src="auth.js"></script>
+<script src="portal.js"></script>
+</body>
+</html>
