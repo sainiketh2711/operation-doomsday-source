@@ -28,7 +28,7 @@ h3{margin:0 0 6px;font-size:15px}
 label{display:grid;gap:6px;font-size:11px;letter-spacing:.14em;color:var(--muted);font-weight:700;text-transform:uppercase}
 input,select,textarea{width:100%;background:#070c08;border:1px solid var(--line2);color:var(--text);border-radius:9px;padding:12px 13px;font:inherit;font-size:15px;letter-spacing:0;text-transform:none}
 input:focus,select:focus,textarea:focus{outline:2px solid rgba(183,255,104,.5);outline-offset:1px;border-color:var(--lime)}
-input[type=checkbox]{width:auto}
+input[type=checkbox],input[type=radio]{width:auto}
 .btn{appearance:none;border:0;background:var(--lime);color:#06100a;font:800 13px var(--body);letter-spacing:.12em;text-transform:uppercase;padding:13px 18px;border-radius:9px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .12s,filter .12s}
 .btn:hover{filter:brightness(1.07);transform:translateY(-1px)}
 .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}

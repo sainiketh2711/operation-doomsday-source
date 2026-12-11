@@ -5,14 +5,15 @@ const { dynamoStore } = require('./store-dynamo');
 
 const api = createApi(dynamoStore(process.env.TABLE_NAME), {
   adminUser: process.env.ADMIN_USERNAME,
-  adminPasswordHash: process.env.ADMIN_PASSWORD_HASH
+  adminPasswordHash: process.env.ADMIN_PASSWORD_HASH,
+  mailer: process.env.MAIL_FROM ? require('./mailer').sesMailer(process.env.MAIL_FROM) : null
 });
 
 exports.handler = async event => {
   // Students: API Gateway has already verified their Cognito token. Organisers: a signed token checked inside app.js.
   const claims = event.requestContext?.authorizer?.jwt?.claims || null;
   const user = claims && claims.sub
-    ? { sub: claims.sub, email: String(claims.email || '').toLowerCase(), name: claims.name || '', isAdmin: false }
+    ? { sub: claims.sub, email: String(claims.email || '').toLowerCase(), name: claims.name || '', isAdmin: false, emailVerified: claims.email_verified === true || claims.email_verified === 'true' }
     : null;
   const authz = event.headers?.authorization || '';
   const xff = String(event.headers?.['x-forwarded-for'] || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -28,7 +29,7 @@ exports.handler = async event => {
     method: event.requestContext.http.method,
     path: event.rawPath.replace(/\/+$/, '') || '/',
     query: event.queryStringParameters || {},
-    body, user, ip, bearer: authz.replace(/^Bearer\s+/i, '')
+    body, user, ip, origin: /^https:\/\/[\w.-]+$/.test(event.headers?.origin || '') ? event.headers.origin : '', bearer: authz.replace(/^Bearer\s+/i, '')
   });
   return {
     statusCode: res.status,

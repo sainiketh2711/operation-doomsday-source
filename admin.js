@@ -23,6 +23,8 @@
 
   const STATUS = { FORMING: ['Forming', ''], AWAITING_PAYMENT: ['Awaiting payment', 'wait'], PAYMENT_REVIEW: ['Needs review', 'wait'], CONFIRMED: ['Confirmed', 'ok'] };
   const PAY = { NONE: ['Not paid', ''], CLAIMED: ['Claimed', 'wait'], VERIFIED: ['Verified', 'ok'], REJECTED: ['Rejected', 'bad'] };
+  // ISO time -> value for <input type=datetime-local>, shown in IST
+  const istInput = iso => iso ? new Date(iso).toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' }).replace(' ', 'T').slice(0, 16) : '';
   const ist = iso => iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true }) : '';
   const istFull = iso => iso ? new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : '';
   const norm = s => String(s || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -95,6 +97,7 @@
         <div><p class="eyebrow">ORGANISER</p><h1 style="margin:6px 0 0">Control room</h1></div>
         <div class="row">
           <span class="chip ${data.event.registrationStatus === 'open' ? 'ok' : 'bad'}">Registration ${esc(data.event.registrationStatus)}</span>
+          ${data.mailEnabled ? '<button class="btn ghost sm" id="remindBtn" type="button">Email reminders</button>' : ''}
           <button class="btn ghost sm" id="activityBtn" type="button">Activity</button>
           <button class="btn ghost sm" id="settingsBtn" type="button">Event settings</button>
           <button class="btn sm" id="exportBtn" type="button">Download Excel ↓</button>
@@ -138,7 +141,7 @@
               <td><span class="tid">${esc(t.teamId)}</span><br>${esc(t.teamName)}${t.source === 'legacy' ? '<br><span class="chip">Old site</span>' : ''}
                 ${(dup.teamKeys.get(norm(t.teamName) + '|' + norm(t.college)) || []).length > 1 ? `<br><span class="chip bad" title="Another team has the same name and college">Same name as ${esc(dup.teamKeys.get(norm(t.teamName) + '|' + norm(t.college)).filter(x => x !== t.teamId).join(', '))}</span>` : ''}</td>
               <td>${esc(t.college)}</td>
-              <td><div class="mini">${t.members.map(m => `<div>${esc(m.name)}${m.isLeader ? ' <span class="chip ok">Leader</span>' : ''}${(() => { const o = [...(dup.names.get(norm(m.name)) || [])].filter(x => x !== t.teamId); return o.length ? ` <span class="chip bad" title="This name is also in another team">also in ${esc(o.join(', '))}</span>` : ''; })()}${m.email ? `<br><span class="hint">${esc(m.email)}${m.phone ? ' · ' + esc(m.phone) : ''}</span>` : ''}</div>`).join('')}</div>
+              <td><div class="mini">${t.members.map(m => `<div>${esc(m.name)}${m.isLeader ? ' <span class="chip ok">Leader</span>' : ''}${m.legacy ? (m.assignedEmail ? ` <span class="chip wait" title="Will be linked when they sign in with this email">assigned: ${esc(m.assignedEmail)}</span>` : ' <span class="chip" title="Has not signed in yet">no account</span>') : ''}${(() => { const o = [...(dup.names.get(norm(m.name)) || [])].filter(x => x !== t.teamId); return o.length ? ` <span class="chip bad" title="This name is also in another team">also in ${esc(o.join(', '))}</span>` : ''; })()}${m.email ? `<br><span class="hint">${esc(m.email)}${m.phone ? ' · ' + esc(m.phone) : ''}</span>` : ''}</div>`).join('')}</div>
                 <span class="chip" style="margin-top:6px">${t.members.length}/4 members</span>
                 ${t.members.length < 3 && (t.members.find(m => m.isLeader) || {}).phone ? `<a class="btn ghost sm" style="margin-top:6px" target="_blank" rel="noopener" href="${esc(waLink(t.members.find(m => m.isLeader).phone, `Hi, your Operation Doomsday team "${t.teamName}" has ${t.members.length} member(s). A team needs 3-4 members. Share your team link with friends to complete it.`))}">Remind leader</a>` : ''}</td>
               <td><div class="mini">${payers.length ? payers.map(m => payCell(t, m)).join('') : '<span class="hint">Not chosen yet</span>'}</div></td>
@@ -163,6 +166,11 @@
     document.getElementById('exportBtn').addEventListener('click', exportExcel);
     document.getElementById('settingsBtn').addEventListener('click', openSettings);
     document.getElementById('activityBtn').addEventListener('click', openActivity);
+    document.getElementById('remindBtn')?.addEventListener('click', async () => {
+      if (!confirm('Email every unpaid payer and every team with fewer than 3 members?')) return;
+      try { const r = await api('/api/admin/remind', { method: 'POST', body: {} }); toast(`${r.sent} reminder email(s) sent`); }
+      catch (e) { toast(e.message, true); }
+    });
     const file = document.getElementById('csvFile');
     document.getElementById('csvBtn').addEventListener('click', () => file.click());
     file.addEventListener('change', () => file.files[0] && file.files[0].text().then(matchCsv));
@@ -243,7 +251,7 @@
     openModal('<h2>Activity</h2><p class="muted">Loading…</p>');
     try {
       const { log } = await api('/api/admin/log');
-      const label = { approve: 'Approved payment', reject: 'Rejected payment', undo: 'Reset payment', login: 'Signed in', settings: 'Changed settings', 'edit-team': 'Edited team', 'delete-team': 'Deleted team', 'change-payers': 'Changed payers' };
+      const label = { assign: 'Assigned old-site spot', unassign: 'Unassigned old-site spot', remind: 'Sent reminder emails', approve: 'Approved payment', reject: 'Rejected payment', undo: 'Reset payment', login: 'Signed in', settings: 'Changed settings', 'edit-team': 'Edited team', 'delete-team': 'Deleted team', 'change-payers': 'Changed payers' };
       modalBody.innerHTML = `<h2>Activity</h2><p class="hint" style="margin-top:0">Everything done in the control room (newest first). All organisers share one login, so this shows what was done and when, plus the network address.</p>
         <div class="scroll"><table class="tbl"><thead><tr><th>When (IST)</th><th>What</th><th>Details</th><th>From</th></tr></thead><tbody>
         ${log.map(l => `<tr><td class="small">${istFull(l.at)}</td><td><b>${esc(label[l.action] || l.action)}</b></td><td class="small">${esc(l.detail)}</td><td class="hint">${esc(l.ip)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nothing yet.</td></tr>'}
@@ -258,14 +266,24 @@
       <form id="sf" class="stack">
         <label>Event date<input name="eventDate" value="${esc(e.eventDate)}" placeholder="e.g. 20 December 2026, 10:00 AM"></label>
         <label>Venue<input name="venue" value="${esc(e.venue)}" placeholder="Venue"></label>
-        <label>Team registration<select name="registrationStatus">${['open', 'paused', 'closed'].map(v => `<option ${e.registrationStatus === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <div class="grid2">
+          <label>Registration closes at (IST)<input type="datetime-local" name="closesLocal" value="${esc(istInput(e.closesAt))}"></label>
+          <label>Max number of teams (0 = no limit)<input type="number" name="maxTeams" min="0" max="5000" value="${esc(e.maxTeams || 0)}"></label>
+        </div>
+        <p class="hint" style="margin:0">Registration closes by itself at that time, or when the team limit is reached (old-site teams count). The switch below still works as a manual override.</p>
+        <label>Team registration<select name="registrationStatus">${['open', 'paused', 'closed'].map(v => `<option ${(e.manualStatus || e.registrationStatus) === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <div id="sErr"></div>
         <div class="row"><button class="btn" type="submit">Save</button><button class="btn ghost" id="cx" type="button">Cancel</button></div>
       </form>`);
     document.getElementById('cx').onclick = closeModal;
     document.getElementById('sf').addEventListener('submit', async ev => {
       ev.preventDefault();
-      try { data.event = await api('/api/admin/settings', { method: 'POST', body: Object.fromEntries(new FormData(ev.target)) }); closeModal(); render(); toast('Settings saved'); }
+      try {
+        const f = Object.fromEntries(new FormData(ev.target));
+        f.closesAt = f.closesLocal ? new Date(f.closesLocal + ':00+05:30').toISOString() : ''; delete f.closesLocal;
+        await api('/api/admin/settings', { method: 'POST', body: f });
+        closeModal(); await load(); toast('Settings saved');
+      }
       catch (x) { document.getElementById('sErr').innerHTML = `<div class="msg err">${esc(x.message)}</div>`; }
     });
   }
@@ -281,7 +299,13 @@
           <label>Name<input data-f="name" data-id="${esc(m.memberId)}" value="${esc(m.name)}"></label>
           <label>Email<input data-f="email" data-id="${esc(m.memberId)}" value="${esc(m.email)}" type="email"></label>
           <label>Phone<input data-f="phone" data-id="${esc(m.memberId)}" value="${esc(m.phone)}"></label>
-          <label class="pickpay" style="align-self:end;padding-bottom:12px"><input type="checkbox" data-payer="${esc(m.memberId)}" ${m.isPayer ? 'checked' : ''}> Pays ₹${data.fee}</label></div></div>`).join('')}
+          <label class="pickpay" style="align-self:end;padding-bottom:12px"><input type="checkbox" data-payer="${esc(m.memberId)}" ${m.isPayer ? 'checked' : ''}> Pays ₹${data.fee}</label></div>
+          ${m.legacy ? `<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line2)">
+            <div class="row"><b class="small">Old-site spot${m.assignedEmail ? ` · assigned to ${esc(m.assignedEmail)}` : ' · no sign-in assigned'}</b></div>
+            <p class="hint" style="margin:6px 0 10px">Type this person's sign-in email in the Email box above, then assign. When they sign in with that exact (verified) email, they land in this spot and see their team and payment status. Nobody else can take it.</p>
+            <div class="row"><label class="pickpay"><input type="checkbox" data-leader="${esc(m.memberId)}" ${m.assignedLeader ? 'checked' : ''}> Make team leader</label>
+              <button class="btn sm" type="button" data-assign="${esc(m.memberId)}">${m.assignedEmail ? 'Update assignment' : 'Assign to this email'}</button>
+              ${m.assignedEmail ? `<button class="btn ghost sm" type="button" data-unassign="${esc(m.memberId)}">Unassign</button>` : ''}</div></div>` : ''}</div>`).join('')}
         <p class="hint" style="margin:0">Changing who pays resets the payment status of the people swapped. Tick exactly two payers.</p>
         <div id="eErr"></div>
         <div class="row between"><div class="row"><button class="btn" type="submit">Save changes</button><button class="btn ghost" id="cx" type="button">Cancel</button></div>
@@ -307,6 +331,17 @@
         closeModal(); await load(); toast('Saved');
       } catch (x) { err(x.message); }
     });
+    modalBody.querySelectorAll('[data-assign]').forEach(b => b.addEventListener('click', async () => {
+      const id = b.dataset.assign;
+      const email = modalBody.querySelector(`[data-f=email][data-id="${CSS.escape(id)}"]`).value;
+      const leader = modalBody.querySelector(`[data-leader="${CSS.escape(id)}"]`).checked;
+      try { await api('/api/admin/assign', { method: 'POST', body: { teamId, memberId: id, email, leader } }); closeModal(); await load(); toast('Assigned'); }
+      catch (x) { err(x.message); }
+    }));
+    modalBody.querySelectorAll('[data-unassign]').forEach(b => b.addEventListener('click', async () => {
+      try { await api('/api/admin/unassign', { method: 'POST', body: { teamId, memberId: b.dataset.unassign } }); closeModal(); await load(); toast('Unassigned'); }
+      catch (x) { err(x.message); }
+    }));
     document.getElementById('del').addEventListener('click', async () => {
       if (!confirm(`Delete team "${t.teamName}" (${t.teamId}) and all its member records? This cannot be undone.`)) return;
       try { await api('/api/admin/team-delete', { method: 'POST', body: { teamId } }); closeModal(); await load(); toast('Team deleted'); }

@@ -16,6 +16,10 @@ Parameters:
     Type: String
     NoEcho: true
     Description: scrypt hash of the organiser password (made by deploy.sh; the password itself is never stored)
+  MailFrom:
+    Type: String
+    Default: ''
+    Description: Optional. A sender address verified in Amazon SES; enables confirmation and reminder emails
   GoogleClientId:
     Type: String
     Default: ''
@@ -26,6 +30,7 @@ Parameters:
     NoEcho: true
 
 Conditions:
+  HasMail: !Not [!Equals [!Ref MailFrom, '']]
   HasGoogle: !Not [!Equals [!Ref GoogleClientId, '']]
 
 Resources:
@@ -208,6 +213,18 @@ Resources:
                   - dynamodb:Scan
                   - dynamodb:BatchWriteItem
                 Resource: !GetAtt Table.Arn
+        - !If
+          - HasMail
+          - PolicyName: mail
+            PolicyDocument:
+              Statement:
+                - Effect: Allow
+                  Action: ses:SendEmail
+                  Resource: '*'
+                  Condition:
+                    StringEquals:
+                      ses:FromAddress: !Ref MailFrom
+          - !Ref AWS::NoValue
 
   ApiFunction:
     Type: AWS::Lambda::Function
@@ -223,6 +240,7 @@ Resources:
           TABLE_NAME: !Ref Table
           ADMIN_USERNAME: !Ref AdminUsername
           ADMIN_PASSWORD_HASH: !Ref AdminPasswordHash
+          MAIL_FROM: !Ref MailFrom
 
   HttpApi:
     Type: AWS::ApiGatewayV2::Api

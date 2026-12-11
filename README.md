@@ -34,6 +34,12 @@ Teams that registered on the old site are imported as-is (see "Importing old reg
 
 Run the rule checks any time with `npm test` (no AWS needed).
 
+## Registration limits, old-site teams and emails
+
+- **Cutoff and cap:** in Event settings you can set a closing date/time (IST) and a maximum number of teams (old-site teams count). Registration then closes by itself; the open/paused/closed switch still works as a manual override.
+- **Old-site teams:** their members have no accounts, and **nobody can claim a spot themselves**. In the control room, Edit the team, type the person's sign-in email in their Email box and press "Assign to this email" (optionally "Make team leader"). When that person signs in with exactly that verified email, they land in their own spot and see their team and payment status. You can unassign at any time.
+- **Emails (optional, Amazon SES):** team created, teammate joined, payment received, verified, rejected, team confirmed, and the "Email reminders" button. They use a Doomsday-themed HTML layout with the AI Club and RUAS logos (`assets/logos/`) and Sainiketh's contact line. Deploy with `MAIL_FROM=you@yourdomain.com` (an address verified in SES). A new SES account is in sandbox and can only send to verified addresses until you request production access in the AWS console. Without `MAIL_FROM` no emails are sent and everything else works. Locally, emails are printed and saved to `dev/outbox/`.
+
 ## Run it locally (no AWS needed)
 
 ```bash
@@ -47,8 +53,10 @@ Student sign-in is a fake "dev sign-in" locally. The local control-room login is
 Architecture: CloudFront + S3 (site) → `/api/*` → API Gateway (JWT-checked against Cognito) → Lambda → DynamoDB (point-in-time recovery on). Everything is one CloudFormation stack in `infra/template.yaml`. Default region is Sydney (`ap-southeast-2`).
 
 ```bash
-ADMIN_PASSWORD='choose-the-organiser-password' ./infra/deploy.sh
+ADMIN_PASSWORD='choose-the-organiser-password' MAIL_FROM='optional-verified-sender@example.com' ./infra/deploy.sh
 ```
+
+The password can also live in `seed/admin-password.txt` (git-ignored); `deploy.sh` reads it when `ADMIN_PASSWORD` is not set.
 
 To enable **Continue with Google**, create a Google OAuth client (type "Web application"), add the redirect URI the script prints at the end (`https://<cognito-domain>/oauth2/idpresponse`), then deploy with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` set. Without them, people sign in with email + a verification code.
 
@@ -69,7 +77,7 @@ The teams from the previous site live in `seed/legacy-teams.json` (git-ignored: 
 | `portal.html`, `portal.js` | Sign-in, team room, invite link, payer selection, payment claim |
 | `admin.html`, `admin.js`, `xlsx-lite.js` | Organiser control room and Excel export |
 | `auth.js`, `auth-config.js` | Cognito sign-in (PKCE) / local dev sign-in |
-| `backend/` | API logic (`app.js`), DynamoDB store, Lambda handler, legacy import |
+| `backend/` | API logic (`app.js`), DynamoDB store, Lambda handler, email layout and sender, legacy import, rule checks |
 | `infra/` | CloudFormation template and `deploy.sh` |
 | `dev/` | Local dev server |
 

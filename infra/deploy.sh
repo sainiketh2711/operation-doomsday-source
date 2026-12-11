@@ -8,6 +8,7 @@
 #
 # Optional environment variables:
 #   ADMIN_USERNAME        default Doomsday
+#   MAIL_FROM             an Amazon SES verified sender, enables confirmation/reminder emails
 #   AWS_REGION            default ap-southeast-2 (Sydney)
 #   AWS_PROFILE           which local AWS credentials to use
 #   STACK_NAME            default operation-doomsday
@@ -15,7 +16,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD to the organiser password}"
+: "${ADMIN_PASSWORD:=$( [ -f seed/admin-password.txt ] && tr -d '\n' < seed/admin-password.txt )}"
+: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD (or put it in seed/admin-password.txt, which is git-ignored)}"
 ADMIN_USERNAME="${ADMIN_USERNAME:-Doomsday}"
 REGION="${AWS_REGION:-ap-southeast-2}"
 STACK="${STACK_NAME:-operation-doomsday}"
@@ -36,13 +38,13 @@ fi
 
 # 2. package the API
 mkdir -p build && rm -f build/backend.zip
-(cd backend && zip -qr ../build/backend.zip handler.js app.js store-dynamo.js)
+(cd backend && zip -qr ../build/backend.zip handler.js app.js store-dynamo.js mailer.js email-template.js)
 KEY="backend-$(shasum -a 256 build/backend.zip | cut -c1-16).zip"
 aws s3 cp build/backend.zip "s3://$ARTIFACTS/$KEY" --only-show-errors
 
 # 3. infrastructure
 ADMIN_HASH="$(ADMIN_PASSWORD="$ADMIN_PASSWORD" node -e "console.log(require('./backend/app').hashPassword(process.env.ADMIN_PASSWORD))")"
-PARAMS=(CodeBucket="$ARTIFACTS" CodeKey="$KEY" AdminUsername="$ADMIN_USERNAME" AdminPasswordHash="$ADMIN_HASH")
+PARAMS=(CodeBucket="$ARTIFACTS" CodeKey="$KEY" AdminUsername="$ADMIN_USERNAME" AdminPasswordHash="$ADMIN_HASH" MailFrom="${MAIL_FROM:-}")
 [ -n "${GOOGLE_CLIENT_ID:-}" ] && PARAMS+=(GoogleClientId="$GOOGLE_CLIENT_ID" GoogleClientSecret="${GOOGLE_CLIENT_SECRET:?also set GOOGLE_CLIENT_SECRET}")
 aws cloudformation deploy --stack-name "$STACK" --template-file infra/template.yaml \
   --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset --parameter-overrides "${PARAMS[@]}"

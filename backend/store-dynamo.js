@@ -50,6 +50,16 @@ function dynamoStore(table, clientConfig = {}) {
   }
 
   return {
+    async getAssignment(email) {
+      const r = await doc.send(new GetCommand({ TableName: table, Key: { pk: 'ASSIGN#' + email, sk: 'META' }, ConsistentRead: true }));
+      return r.Item ? strip(r.Item) : null;
+    },
+    async putAssignment(email, v) {
+      await doc.send(new PutCommand({ TableName: table, Item: { pk: 'ASSIGN#' + email, sk: 'META', ...v } }));
+    },
+    async deleteAssignment(email) {
+      await doc.send(new BatchWriteCommand({ RequestItems: { [table]: [{ DeleteRequest: { Key: { pk: 'ASSIGN#' + email, sk: 'META' } } }] } }));
+    },
     async getKV(k) {
       const r = await doc.send(new GetCommand({ TableName: table, Key: { pk: 'KV#' + k, sk: 'META' }, ConsistentRead: true }));
       return r.Item ? strip(r.Item) : null;
@@ -134,6 +144,15 @@ function dynamoStore(table, clientConfig = {}) {
       return loadTeam(teamId);
     },
 
+    async linkLegacy(teamId, legacyId, member) {
+      await reasons(() => doc.send(new TransactWriteCommand({ TransactItems: [
+        { Delete: { TableName: table, Key: { pk: 'TEAM#' + teamId, sk: 'MEMBER#' + legacyId }, ConditionExpression: 'attribute_exists(pk) AND legacy = :t', ExpressionAttributeValues: { ':t': true } } },
+        { Put: { TableName: table, Item: { pk: 'TEAM#' + teamId, sk: 'MEMBER#' + member.memberId, ...member }, ConditionExpression: 'attribute_not_exists(pk)' } },
+        { Put: { TableName: table, Item: { pk: 'USER#' + member.memberId, sk: 'TEAM', teamId }, ConditionExpression: 'attribute_not_exists(pk)' } }
+      ] })), codes => codes[0] === 'ConditionalCheckFailed' ? new HttpError(409, 'That spot was already claimed.') : new HttpError(409, 'You are already in a team.'));
+      return loadTeam(teamId);
+    },
+
     async removeMember(teamId, memberId) {
       const items = [
         { Delete: { TableName: table, Key: { pk: 'TEAM#' + teamId, sk: 'MEMBER#' + memberId }, ConditionExpression: 'attribute_exists(pk)' } },
@@ -176,6 +195,7 @@ function dynamoStore(table, clientConfig = {}) {
       for (const m of team.members) {
         keys.push({ pk: 'TEAM#' + teamId, sk: 'MEMBER#' + m.memberId });
         if (!m.memberId.startsWith('legacy-')) keys.push({ pk: 'USER#' + m.memberId, sk: 'TEAM' });
+        if (m.assignedEmail) keys.push({ pk: 'ASSIGN#' + m.assignedEmail, sk: 'META' });
       }
       if (team.meta.inviteCode) keys.push({ pk: 'INVITE#' + team.meta.inviteCode, sk: 'META' });
       for (let i = 0; i < keys.length; i += 25) {

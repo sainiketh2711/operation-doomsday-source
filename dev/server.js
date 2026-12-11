@@ -16,7 +16,7 @@ const root = path.join(__dirname, '..');
 const port = Number(process.env.PORT) || 5500;
 const adminUser = process.env.DEV_ADMIN_USER || 'Doomsday';
 const adminPass = process.env.DEV_ADMIN_PASSWORD || 'dev-password';   // local only; AWS uses the password given to deploy.sh
-const api = createApi(fileStore(path.join(__dirname, 'data.json')), { adminUser, adminPasswordHash: hashPassword(adminPass) });
+const api = createApi(fileStore(path.join(__dirname, 'data.json')), { adminUser, adminPasswordHash: hashPassword(adminPass), mailer: require('../backend/mailer').consoleMailer(path.join(__dirname, 'outbox')) });
 
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.gif': 'image/gif', '.mp4': 'video/mp4',
@@ -28,7 +28,7 @@ function devUser(header) {
   try {
     const u = JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8'));
     const email = String(u.email || '').toLowerCase();
-    return { sub: 'dev-' + email.replace(/[^a-z0-9]/g, '-'), email, name: u.name || '', isAdmin: false };
+    return { sub: 'dev-' + email.replace(/[^a-z0-9]/g, '-'), email, name: u.name || '', isAdmin: false, emailVerified: true };
   } catch { return null; }
 }
 
@@ -41,7 +41,7 @@ http.createServer(async (req, res) => {
     const out = await api.handle({
       method: req.method, path: url.pathname.replace(/\/+$/, ''),
       query: Object.fromEntries(url.searchParams), body, user: devUser(req.headers.authorization),
-      ip: req.socket.remoteAddress,
+      ip: req.socket.remoteAddress, origin: req.headers.origin || 'http://localhost:' + port,
       bearer: String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
     });
     res.writeHead(out.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });

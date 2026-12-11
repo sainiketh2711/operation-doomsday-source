@@ -19,6 +19,9 @@ function fileStore(file) {
   };
 
   return {
+    async getAssignment(email) { return db.assign && db.assign[email] ? copy(db.assign[email]) : null; },
+    async putAssignment(email, v) { db.assign = db.assign || {}; db.assign[email] = copy(v); save(); },
+    async deleteAssignment(email) { if (db.assign) { delete db.assign[email]; save(); } },
     async getKV(k) { return db.kv && db.kv[k] ? copy(db.kv[k]) : null; },
     async putKV(k, v) { db.kv = db.kv || {}; db.kv[k] = copy(v); save(); },
     async getSettings() { return copy(db.settings); },
@@ -48,6 +51,17 @@ function fileStore(file) {
       if (Object.keys(t.members).length >= max) throw new HttpError(409, `This team is full (${max} members).`);
       t.members[member.memberId] = member;
       t.meta.memberCount = Object.keys(t.members).length;
+      db.users[member.memberId] = teamId;
+      save();
+      return load(teamId);
+    },
+
+    async linkLegacy(teamId, legacyId, member) {
+      const t = db.teams[teamId];
+      if (!t || !t.members[legacyId] || !t.members[legacyId].legacy) throw new HttpError(409, 'That spot was already claimed.');
+      if (db.users[member.memberId]) throw new HttpError(409, 'You are already in a team.');
+      delete t.members[legacyId];
+      t.members[member.memberId] = copy(member);
       db.users[member.memberId] = teamId;
       save();
       return load(teamId);
@@ -83,7 +97,10 @@ function fileStore(file) {
     async deleteTeam(teamId) {
       const t = db.teams[teamId];
       if (!t) return;
-      for (const id of Object.keys(t.members)) if (db.users[id] === teamId) delete db.users[id];
+      for (const id of Object.keys(t.members)) {
+        if (db.users[id] === teamId) delete db.users[id];
+        if (t.members[id].assignedEmail && db.assign) delete db.assign[t.members[id].assignedEmail];
+      }
       if (t.meta.inviteCode) delete db.invites[t.meta.inviteCode];
       delete db.teams[teamId];
       save();

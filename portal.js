@@ -43,7 +43,7 @@
   function eventBanner() {
     const e = state.event;
     if (e.registrationStatus === 'open') return '';
-    return `<div class="msg err" style="margin-bottom:16px">Team registration is ${esc(e.registrationStatus)} right now. You can still see your team, but new teams and new members can't be added.</div>`;
+    return `<div class="msg err" style="margin-bottom:16px">${esc(e.note || `Team registration is ${e.registrationStatus} right now.`)} New teams and new members can't be added.</div>`;
   }
 
   async function renderNoTeam() {
